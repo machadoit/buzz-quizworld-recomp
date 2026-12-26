@@ -145,7 +145,7 @@ struct Mod {
                         "expected required archive array");
                 const auto schema = resourceSpec["schema"].toInt();
                 const auto target = resourceSpec["target"].toString("any");
-                require(schema > 0 && QRegularExpression(R"(^(any|[A-Z]{4}[0-9]{5})\z)").match(target).hasMatch(),
+                require(schema > 0 && QRegularExpression(R"(^(any|quizworld|[A-Z]{4}[0-9]{5})\z)").match(target).hasMatch(),
                         "invalid resource schema or target");
                 contract = validId(resourceSpec["id"].toString()).toLatin1() + " " + QByteArray::number(schema) + " " + target.toLatin1();
                 for (auto v : resourceSpec["required"].toArray()) {
@@ -234,15 +234,12 @@ struct Mod {
             require(!data.contains("entry"), "asset providers have no game entry");
         } else if (data.value("type") == "assets") {
             require(data.value("apiVersion").toInt() == 2 && code == "all", "expected global asset package");
-            static const QRegularExpression allowed(
-                "^(GLOBAL(SCRIPTS)?[.]PAK|CHRSND[0-9]{2}[.]PAK|"
-                "BCES00647_(GLOBALSCRIPTS[.]SDAT|(POL|CRO|CZE|GRC|RUS)([.]EDAT|SCRIPTS[.]SDAT)))\\z");
             quint64 total = 0;
             for (const auto &key : zip->entries.keys()) {
                 if (key == "manifest.json")
                     continue;
                 const auto name = key.mid(7);
-                require(key.startsWith("assets/") && allowed.match(name).hasMatch(), "invalid asset " + key);
+                require(key.startsWith("assets/") && buzz_mods::archiveName(name.toStdString()), "invalid asset " + key);
                 const auto size = zip->entries[key].size;
                 total += size;
                 require(size && total <= 1024ull * 1024 * 1024, "invalid asset size");
@@ -836,8 +833,12 @@ void installOne(const QString &base, const QString &file) {
             for (const auto &name : mod.assets)
                 save(staged + "/" + name, mod.zip->read("assets/" + name));
         }
-        if (!mod.contract.isEmpty() && (!replacing || Mod(backup).contract != mod.contract))
-            save(folder + "/disabled","1");
+        if (!mod.contract.isEmpty()) {
+            const auto prior = replacing ? Mod(backup).contract : QByteArray{};
+            if (prior.isEmpty() || (prior != mod.contract && prior.toStdString() !=
+                buzz_mods::resolveContract(QDir(base).filesystemAbsolutePath().parent_path(), mod.contract.toStdString())))
+                save(folder + "/disabled","1");
+        }
         publish(base, mod);
         if (mod.id == expansion) QFile::remove(folder + "/globe.txt");
         refresh(base, mod);
@@ -1189,7 +1190,9 @@ static void importResources(const QString &runtime, const QString &base, const Q
     const auto inventory = meta["files"].toObject();
     const auto id = validId(meta["owner"].toString());
     Mod mod(modFile(base, id, "all"));
-    require(!mod.contract.isEmpty() && meta["contract"].toString().toLatin1() == mod.contract, "incompatible resources");
+    const auto resolved = QByteArray::fromStdString(buzz_mods::resolveContract(
+        QDir(runtime).filesystemAbsolutePath(), mod.contract.toStdString()));
+    require(!resolved.isEmpty() && meta["contract"].toString().toLatin1() == resolved, "incompatible resources");
     const auto root = catalog(base, id);
     const auto gen = QUuid::createUuid().toString(QUuid::Id128);
     const auto dest = root + "/gen-" + gen;
@@ -1199,11 +1202,12 @@ static void importResources(const QString &runtime, const QString &base, const Q
         auto files = pack.entries.keys();
         files.removeOne("resources.json");
         require(!files.isEmpty() && files.size() == inventory.size() && files.size() <= 128, "empty or oversized resource pack");
-        auto info = mod.contract + "\n" + gen.toLatin1() + "\n" + QByteArray::number(files.size()) + "\n";
+        auto info = resolved + "\n" + gen.toLatin1() + "\n" + QByteArray::number(files.size()) + "\n";
         quint64 total = 0;
         for (auto key : files) {
             auto name = key.mid(7);
-            require(key.startsWith("assets/") && buzz_mods::archiveName(name.toStdString()), key);
+            require(key.startsWith("assets/") && buzz_mods::matchesTarget(
+                mod.contract.toStdString(), resolved.toStdString(), name.toStdString()), key);
             auto data = pack.read(key);
             require(inventory.value(name).toString().toLatin1()==QCryptographicHash::hash(data,QCryptographicHash::Sha256).toHex(),
                     "resource digest mismatch: "+name);
@@ -1221,8 +1225,8 @@ static void importResources(const QString &runtime, const QString &base, const Q
             info += name.toLatin1() + " " + QByteArray::number(data.size()) + " " +
                     QByteArray::number(pack.entries[key].crc) + "\n";
         }
-        for (auto v : mod.data["resources"].toObject()["required"].toArray())
-            require(files.contains("assets/" + v.toString()), "missing " + v.toString());
+        for (auto v : QString::fromLatin1(resolved).split(' ').mid(3))
+            require(files.contains("assets/" + v), "missing " + v);
         auto current=root + "/current";
         buzz_mods::ResourceSet old;
         old.verify(QDir(root).filesystemAbsolutePath(),mod.contract.toStdString());

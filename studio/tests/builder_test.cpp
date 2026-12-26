@@ -929,6 +929,45 @@ class BuilderTest final : public QObject {
         build(2,"while true do end");
         QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"provider"),std::exception);
     }
+    void regionalResourceContracts() {
+        const std::string spec = "cast 1 quizworld GLOBAL.PAK GLOBALSCRIPTS.PAK";
+        QCOMPARE(std::size(buzz_mods::editions), size_t(6));
+        std::set<std::string> headers;
+        for (const auto &edition : buzz_mods::editions) {
+            const std::string title = edition.title;
+            QTemporaryDir tmp;
+            QVERIFY(tmp.isValid());
+            const auto root = QDir(tmp.path()).filesystemAbsolutePath();
+            QVERIFY(buzz_mods::resolveContract(root, spec).empty());
+            std::filesystem::create_directories(root / "disc/PS3_GAME/USRDIR/GAME" / title);
+            const auto disc = buzz_mods::resolveContract(root, spec);
+            QCOMPARE(disc, "cast 1 " + title + "-disc GLOBAL.PAK GLOBALSCRIPTS.PAK");
+            QVERIFY(headers.insert(disc).second);
+            const auto patch = root / buzz_mods::updatePath(title);
+            std::filesystem::create_directories(patch);
+            std::ofstream(patch / "GLOBALSCRIPTS.SDAT") << "pending";
+            QVERIFY(buzz_mods::resolveContract(root, spec).empty());
+            std::ofstream(patch / "GLOBALSCRIPTS.SDAT.dec") << "ready";
+            const auto updated = buzz_mods::resolveContract(root, spec);
+            QCOMPARE(updated, "cast 1 " + title + " GLOBAL.PAK GLOBALSCRIPTS.PAK " + title + "_GLOBALSCRIPTS.SDAT");
+            QVERIFY(headers.insert(updated).second);
+            for (const auto &lang : edition.languages) {
+                QVERIFY(buzz_mods::matchesTarget(spec, disc, lang + ".PAK"));
+                QVERIFY(!buzz_mods::matchesTarget(spec, updated, lang + ".PAK"));
+                QVERIFY(buzz_mods::matchesTarget(spec, updated, title + "_" + lang + ".EDAT"));
+                QVERIFY(!buzz_mods::matchesTarget(spec, disc, title + "_" + lang + ".EDAT"));
+                for (const auto &suffix : {".EDAT", "SCRIPTS.SDAT"})
+                    QCOMPARE(buzz_mods::archiveKey("/dev_hdd0/game/" + title + "/USRDIR/Patched/" + lang + suffix),
+                             title + "_" + lang + suffix);
+                for (const auto &suffix : {".PAK", "SCRIPTS.PAK"})
+                    QCOMPARE(buzz_mods::archiveKey("/GAME/" + lang + suffix), lang + suffix);
+            }
+            QVERIFY(!buzz_mods::updateArchive(title + "_XYZ.EDAT"));
+        }
+        QVERIFY(!buzz_mods::updateArchive("BCUS98209_POL.EDAT"));
+        QVERIFY(!buzz_mods::updateArchive("BCES00647_USA.EDAT"));
+        QVERIFY(!buzz_mods::archiveName("XYZ.PAK"));
+    }
     void assetPackage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
