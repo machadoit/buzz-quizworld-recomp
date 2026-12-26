@@ -1183,7 +1183,7 @@ QString installGlobeAudio(const QString &runtime, const QString &disc) {
 }
 
 // Publish one immutable generation. Only a successful import changes the pointer.
-static void importResources(const QString &runtime, const QString &base, const QString &file) {
+static void importResources(const QString &runtime, const QString &base, const QString &file, bool allowConversion = true) {
     Archive pack(file);
     require(pack.entries.value("resources.json").size<=128*1024,"oversized resource manifest");
     const auto meta = QJsonDocument::fromJson(pack.read("resources.json")).object();
@@ -1192,7 +1192,13 @@ static void importResources(const QString &runtime, const QString &base, const Q
     Mod mod(modFile(base, id, "all"));
     const auto resolved = QByteArray::fromStdString(buzz_mods::resolveContract(
         QDir(runtime).filesystemAbsolutePath(), mod.contract.toStdString()));
-    require(!resolved.isEmpty() && meta["contract"].toString().toLatin1() == resolved, "incompatible resources");
+    const auto source = meta["contract"].toString().toUtf8();
+    const bool convert = source != resolved;
+    require(!resolved.isEmpty() && (!convert ||
+            (allowConversion && mod.data["apiVersion"].toInt() == 6 &&
+             mod.data["studio"].toObject()["retarget"].toBool() &&
+             buzz_mods::compatibleSource(mod.contract.toStdString(), source.toStdString()))),
+            "incompatible resources");
     const auto root = catalog(base, id);
     const auto gen = QUuid::createUuid().toString(QUuid::Id128);
     const auto dest = root + "/gen-" + gen;
@@ -1207,7 +1213,7 @@ static void importResources(const QString &runtime, const QString &base, const Q
         for (auto key : files) {
             auto name = key.mid(7);
             require(key.startsWith("assets/") && buzz_mods::matchesTarget(
-                mod.contract.toStdString(), resolved.toStdString(), name.toStdString()), key);
+                mod.contract.toStdString(), source.toStdString(), name.toStdString()), key);
             auto data = pack.read(key);
             require(inventory.value(name).toString().toLatin1()==QCryptographicHash::hash(data,QCryptographicHash::Sha256).toHex(),
                     "resource digest mismatch: "+name);
@@ -1225,8 +1231,18 @@ static void importResources(const QString &runtime, const QString &base, const Q
             info += name.toLatin1() + " " + QByteArray::number(data.size()) + " " +
                     QByteArray::number(pack.entries[key].crc) + "\n";
         }
-        for (auto v : QString::fromLatin1(resolved).split(' ').mid(3))
+        for (auto v : QString::fromLatin1(source).split(' ').mid(3))
             require(files.contains("assets/" + v), "missing " + v);
+        if (convert) {
+            // Only execute the installed provider. Its previous input is the
+            // verified staging area, never the active generation or external code.
+            QTemporaryDir tmp;
+            require(tmp.isValid(), "no conversion workspace");
+            const auto out = tmp.filePath("local.buzzresources");
+            runStudioTool(runtime, *mod.zip, mod.data, mod.contract, {}, out, dest);
+            require(QDir(dest).removeRecursively(), "cannot clean conversion workspace");
+            return importResources(runtime, base, out, false);
+        }
         auto current=root + "/current";
         buzz_mods::ResourceSet old;
         old.verify(QDir(root).filesystemAbsolutePath(),mod.contract.toStdString());

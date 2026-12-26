@@ -27,7 +27,7 @@ struct Worker {
     Document document;
     QByteArray text;
     buzz_mods::ResourceSet previous;
-    bool hasPrevious = false;
+    bool hasPrevious = false, retarget = false;
     QTemporaryDir tmp;
     QElapsedTimer clock;
     std::map<QString, std::unique_ptr<Archive>> opened;
@@ -372,6 +372,8 @@ struct Worker {
         lua_pushboolean(L, w.hasPrevious);
         lua_setfield(L, -2, "hasPrevious");
         if (w.api6) {
+            lua_pushboolean(L, w.retarget);
+            lua_setfield(L, -2, "retarget");
             const auto game = buzz_mods::gameTarget(QDir(w.root).filesystemAbsolutePath());
             if (game.edition) {
                 QJsonArray languages;
@@ -475,7 +477,7 @@ struct Worker {
 };
 } // namespace
 QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonObject &manifest,
-                          QByteArray contract, QJsonObject inputs, QString out) {
+                          QByteArray contract, QJsonObject inputs, QString out, QString sourceDir) {
     const auto spec = contract;
     Worker w(runtime, package);
     w.api6 = manifest["apiVersion"].toInt()==6;
@@ -484,9 +486,18 @@ QJsonObject runStudioTool(const QString &runtime, Archive &package, const QJsonO
     w.run = !out.isEmpty();
     if ((w.run || !inputs.isEmpty()) && !contract.isEmpty()) {
         QDir root(runtime + "/mods/" + manifest["id"].toString());
-        w.hasPrevious = root.exists("current");
-        w.previous.verify(root.filesystemAbsolutePath(), contract.toStdString());
-        if (!w.run && !w.previous.issue.empty()) w.hasPrevious=false;
+        if (!sourceDir.isEmpty()) {
+            w.retarget = w.hasPrevious = true;
+            const QDir source(sourceDir);
+            w.previous.dir = source.filesystemAbsolutePath();
+            for (const auto &name : source.entryList(QDir::Files | QDir::NoSymLinks))
+                if (buzz_mods::archiveName(name.toStdString()))
+                    w.previous.files.insert(name.toStdString());
+        } else {
+            w.hasPrevious = root.exists("current");
+            w.previous.verify(root.filesystemAbsolutePath(), contract.toStdString());
+            if (!w.run && !w.previous.issue.empty()) w.hasPrevious=false;
+        }
         if (w.run) {
             contract = QByteArray::fromStdString(buzz_mods::resolveContract(
                 QDir(runtime).filesystemAbsolutePath(), contract.toStdString()));

@@ -62,11 +62,10 @@ inline GameTarget gameTarget(const fs::path &runtime) {
 }
 // Bind portable tools to one concrete game when exporting resources. Preserve
 // the existing 1.02 header so installed packs remain usable after upgrading.
-inline std::string resolveContract(const fs::path &runtime, const std::string &spec) {
+inline std::string editionContract(const GameTarget &game, const std::string &spec) {
     std::istringstream in(spec);
     std::string id, schema, target;
     if (!(in >> id >> schema >> target) || target != "quizworld") return spec;
-    const auto game = gameTarget(runtime);
     if (!game.edition) return {};
     std::string title = game.edition->title;
     auto header = id + " " + schema + " " + title + (game.updated ? "" : "-disc");
@@ -76,6 +75,19 @@ inline std::string resolveContract(const fs::path &runtime, const std::string &s
         if (game.updated && file == "GLOBALSCRIPTS.PAK") header += " " + title + "_GLOBALSCRIPTS.SDAT";
     }
     return header;
+}
+inline std::string resolveContract(const fs::path &runtime, const std::string &spec) {
+    if (spec.find(" quizworld") == std::string::npos) return spec;
+    return editionContract(gameTarget(runtime), spec);
+}
+// Only the edition may differ. The provider, schema and required archive list
+// must match the installed tool before it can read a foreign resource pack.
+inline bool compatibleSource(const std::string &spec, const std::string &source) {
+    if (source.empty() || source == spec) return false;
+    for (const auto &edition : editions)
+        for (bool updated : {false, true})
+            if (editionContract({&edition, updated}, spec) == source) return true;
+    return false;
 }
 // A dynamic tool may only supply localised overlays for its selected edition.
 inline bool matchesTarget(const std::string &spec, const std::string &resolved, const std::string &file) {
