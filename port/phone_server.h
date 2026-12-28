@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -8,12 +9,15 @@
 #include <vector>
 
 namespace buzz_phone {
+// HTTP workers enqueue actions. Only the render thread handles the overlay.
+enum class MenuCommand { none, open, resume, up, down, left, right, accept, back };
+inline std::atomic<bool> menu_open{false}, menu_available{false};
 struct Seat {std::string name;bool reserved=false,online=false;};
 struct Status {
     bool running=false,locked=false;
     unsigned port=0;
     std::string error;
-    std::vector<std::string> urls;
+    std::vector<std::string> urls,interface_names;
     std::array<Seat,8> seats{};
 };
 class Server {
@@ -34,6 +38,7 @@ public:
                        std::function<bool()> join_open={});
     bool start(unsigned port,unsigned players,Input input,std::string& error);
     void stop();
+    MenuCommand take_menu_command();
     Status status() const;
     void set_locked(bool);
     void kick(unsigned);

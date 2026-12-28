@@ -1,0 +1,436 @@
+#pragma once
+#include "mod_strings.h"
+
+namespace buzz_settings_ui {
+struct Strings {
+    const char* code;
+    const char* settings;
+    const char* volume;
+    const char* limit;
+    const char* unlimited;
+    const char* hud;
+    const char* mode;
+    const char* borderless;
+    const char* window;
+    const char* size;
+    const char* ratio;
+    const char* resolution;
+    const char* filter;
+    const char* linear;
+    const char* sharp;
+    const char* profile;
+    const char* speed;
+    const char* balanced;
+    const char* quality;
+    const char* reflection;
+    const char* simple;
+    const char* glow;
+    const char* audience;
+    const char* textures;
+    const char* scale;
+    const char* bindings;
+    const char* slots;
+    const char* hints;
+    const char* advanced;
+    const char* preset;
+    const char* hold;
+    const char* background;
+    const char* pad;
+    const char* keyboard;
+    const char* back;
+    const char* cancel;
+    const char* restart;
+    const char* exit;
+    const char* join;
+    const char* locked;
+    const char* open;
+    const char* remove;
+    const char* copy;
+    const char* scan;
+    const char* unlock;
+    const char* red;
+    const char* yellow;
+    const char* green;
+    const char* orange;
+    const char* blue;
+    const char* adjust;
+    const char* input;
+    const char* custom;
+    const char* offline;
+    const char* driver;
+    const char* touch;
+    const char* hidden;
+    const char* always;
+    const char* unavailable;
+    const char* applied;
+    const char* qr;
+    const char* network;
+    const char* dump;
+    const char* draws;
+    const char* output;
+    const char* startupQR;
+    const char* phoneTitle;
+    const char* phoneReady;
+    const char* phoneContinue;
+};
+
+inline constexpr Strings catalog[] = {
+    {"en",
+     "Settings", "Volume", "Frame limit", "Unlimited", "Performance overlay",
+     "Display mode", "Borderless", "Windowed", "Window size", "Aspect ratio",
+     "Internal resolution", "Upscaling filter", "Bilinear", "Sharpness", "Studio profile",
+     "Performance", "Balanced", "Quality", "Floor reflections", "Simple",
+     "Studio glow", "Audience lighting", "Replace textures", "Auto texture upscaling", "Button mapping",
+     "Buzzer slots", "Answer button hints", "Advanced options", "Default layout", "Tap retention",
+     "Background gamepads", "Gamepads", "Keyboard", "Back", "Cancel",
+     "Save and restart", "Quit game", "Joining", "Locked", "Open",
+     "Remove", "Copy link", "Scan with your phone on the same Wi-Fi.", "Unlocked", "Red",
+     "Yellow", "Green", "Orange", "Blue", "Adjust",
+     "Press a button", "Custom", "Offline mode", "GPU driver", "On-screen buzzers",
+     "Auto-hide", "Always visible", "Unavailable", "Applied", "Enable phone buzzers to show the QR code.",
+     "Use a trusted LAN. Check Wi-Fi isolation and firewall settings.", "Dump textures", "Draw calls per frame", "Output", "Show QR at startup",
+     "Play with your phone", "Enter your name and get ready.", "Press the red button to continue"},
+    {"pl",
+     "Ustawienia", "Głośność", "Limit klatek", "Bez limitu", "Statystyki wydajności",
+     "Tryb wyświetlania", "Bez ramek", "W oknie", "Rozmiar okna", "Proporcje obrazu",
+     "Rozdzielczość wewnętrzna", "Filtr skalowania", "Dwuliniowy", "Ostrość", "Profil studia",
+     "Wydajność", "Zrównoważony", "Jakość", "Odbicia na podłodze", "Uproszczone",
+     "Poświata w studiu", "Oświetlenie widowni", "Zamiana tekstur", "Automatyczne skalowanie tekstur", "Przypisanie przycisków",
+     "Liczba buzzerów", "Podpowiedzi przy odpowiedziach", "Opcje zaawansowane", "Domyślny układ", "Czas podtrzymania przycisku",
+     "Pady w tle", "Pady", "Klawiatura", "Wstecz", "Anuluj",
+     "Zapisz i uruchom ponownie", "Zakończ grę", "Dołączanie", "Zablokowane", "Otwarte",
+     "Usuń", "Kopiuj link", "Zeskanuj kod telefonem w tej samej sieci Wi-Fi.", "Odblokowane", "Czerwony",
+     "Żółty", "Zielony", "Pomarańczowy", "Niebieski", "Zmień",
+     "Naciśnij przycisk", "Własne", "Tryb offline", "Sterownik GPU", "Buzzery ekranowe",
+     "Ukrywaj automatycznie", "Zawsze widoczne", "Niedostępne", "Zastosowano", "Włącz buzzery w telefonach, aby wyświetlić kod QR.",
+     "Użyj zaufanej sieci lokalnej. Sprawdź izolację Wi-Fi i zaporę.", "Zapis tekstur", "Wywołania rysowania na klatkę", "Wyjście", "Kod QR przy starcie",
+     "Zagraj telefonem", "Wpisz imię i zgłoś gotowość.", "Naciśnij czerwony przycisk, aby przejść dalej"},
+    {"de",
+     "Einstellungen", "Lautstärke", "Bildratenlimit", "Unbegrenzt", "Leistungsanzeige",
+     "Anzeigemodus", "Randlos", "Fenster", "Fenstergröße", "Seitenverhältnis",
+     "Interne Auflösung", "Skalierungsfilter", "Bilinear", "Schärfe", "Studioprofil",
+     "Leistung", "Ausgewogen", "Qualität", "Bodenreflexionen", "Einfach",
+     "Leuchteffekt", "Publikumsbeleuchtung", "Texturen ersetzen", "Automatische Texturskalierung", "Tastenbelegung",
+     "Buzzer-Plätze", "Tastenhinweise bei Antworten", "Erweiterte Optionen", "Standardbelegung", "Tastendauer",
+     "Gamepads im Hintergrund", "Gamepads", "Tastatur", "Zurück", "Abbrechen",
+     "Speichern und neu starten", "Spiel beenden", "Beitritt", "Gesperrt", "Offen",
+     "Entfernen", "Link kopieren", "Mit dem Handy im selben WLAN scannen.", "Freigeschaltet", "Rot",
+     "Gelb", "Grün", "Orange", "Blau", "Ändern",
+     "Taste drücken", "Eigene", "Offline-Modus", "GPU-Treiber", "Bildschirm-Buzzer",
+     "Automatisch ausblenden", "Immer sichtbar", "Nicht verfügbar", "Übernommen", "Für den QR-Code Handy-Buzzer aktivieren.",
+     "Vertrautes LAN verwenden. WLAN-Isolation und Firewall prüfen.", "Texturen exportieren", "Zeichenaufrufe pro Bild", "Ausgabe", "QR-Code beim Start",
+     "Spiele mit dem Handy", "Gib deinen Namen ein und melde dich bereit.", "Drücke die rote Taste, um fortzufahren"},
+    {"fr",
+     "Paramètres", "Volume", "Limite d’images/s", "Illimitée", "Indicateurs de performance",
+     "Mode d’affichage", "Sans bordure", "Fenêtré", "Taille de fenêtre", "Format d’image",
+     "Résolution interne", "Filtre de mise à l’échelle", "Bilinéaire", "Netteté", "Profil du studio",
+     "Performances", "Équilibré", "Qualité", "Reflets au sol", "Simples",
+     "Halo du studio", "Éclairage du public", "Remplacer les textures", "Agrandissement auto des textures", "Affectation des touches",
+     "Places de buzzer", "Touches sur les réponses", "Options avancées", "Disposition par défaut", "Durée d’appui",
+     "Manettes en arrière-plan", "Manettes", "Clavier", "Retour", "Annuler",
+     "Enregistrer et redémarrer", "Quitter le jeu", "Accès", "Verrouillé", "Ouvert",
+     "Retirer", "Copier le lien", "Scannez avec le téléphone sur le même Wi-Fi.", "Débloqué", "Rouge",
+     "Jaune", "Vert", "Orange", "Bleu", "Régler",
+     "Appuyez sur une touche", "Personnalisé", "Mode hors ligne", "Pilote GPU", "Buzzers à l’écran",
+     "Masquage auto", "Toujours visibles", "Indisponible", "Appliqué", "Activez les buzzers mobiles pour afficher le code QR.",
+     "Utilisez un réseau fiable. Vérifiez l’isolation Wi-Fi et le pare-feu.", "Exporter les textures", "Appels de dessin par image", "Sortie", "Code QR au démarrage",
+     "Joue avec ton téléphone", "Saisis ton nom et prépare-toi.", "Appuie sur le bouton rouge pour continuer"},
+    {"it",
+     "Impostazioni", "Volume", "Limite fotogrammi", "Illimitato", "Statistiche prestazioni",
+     "Modalità schermo", "Senza bordi", "Finestra", "Dimensioni finestra", "Proporzioni",
+     "Risoluzione interna", "Filtro di ridimensionamento", "Bilineare", "Nitidezza", "Profilo studio",
+     "Prestazioni", "Bilanciato", "Qualità", "Riflessi sul pavimento", "Semplici",
+     "Bagliore studio", "Illuminazione pubblico", "Sostituisci texture", "Ingrandimento automatico texture", "Mappatura pulsanti",
+     "Posti buzzer", "Pulsanti sulle risposte", "Opzioni avanzate", "Schema predefinito", "Durata pressione",
+     "Controller in background", "Controller", "Tastiera", "Indietro", "Annulla",
+     "Salva e riavvia", "Esci dal gioco", "Accesso", "Bloccato", "Aperto",
+     "Rimuovi", "Copia link", "Scansiona con il telefono sulla stessa rete Wi-Fi.", "Sbloccato", "Rosso",
+     "Giallo", "Verde", "Arancione", "Blu", "Regola",
+     "Premi un pulsante", "Personalizzato", "Modalità offline", "Driver GPU", "Buzzer sullo schermo",
+     "Nascondi automaticamente", "Sempre visibili", "Non disponibile", "Applicato", "Attiva i buzzer mobili per mostrare il codice QR.",
+     "Usa una rete sicura. Controlla isolamento Wi-Fi e firewall.", "Esporta texture", "Chiamate di disegno per fotogramma", "Uscita", "Codice QR all’avvio",
+     "Gioca con il telefono", "Inserisci il nome e preparati.", "Premi il pulsante rosso per continuare"},
+    {"es",
+     "Ajustes", "Volumen", "Límite de fotogramas", "Sin límite", "Indicadores de rendimiento",
+     "Modo de pantalla", "Sin bordes", "Ventana", "Tamaño de ventana", "Relación de aspecto",
+     "Resolución interna", "Filtro de escalado", "Bilineal", "Nitidez", "Perfil del estudio",
+     "Rendimiento", "Equilibrado", "Calidad", "Reflejos del suelo", "Simples",
+     "Resplandor del estudio", "Iluminación del público", "Sustituir texturas", "Escalado automático de texturas", "Asignar botones",
+     "Plazas de pulsadores", "Botones en las respuestas", "Opciones avanzadas", "Diseño predeterminado", "Duración de pulsación",
+     "Mandos en segundo plano", "Mandos", "Teclado", "Atrás", "Cancelar",
+     "Guardar y reiniciar", "Salir del juego", "Acceso", "Bloqueado", "Abierto",
+     "Eliminar", "Copiar enlace", "Escanea con el móvil en la misma red Wi-Fi.", "Desbloqueado", "Rojo",
+     "Amarillo", "Verde", "Naranja", "Azul", "Ajustar",
+     "Pulsa un botón", "Personalizado", "Modo sin conexión", "Controlador GPU", "Pulsadores en pantalla",
+     "Ocultar automáticamente", "Siempre visibles", "No disponible", "Aplicado", "Activa los pulsadores móviles para ver el código QR.",
+     "Usa una red de confianza. Revisa el aislamiento Wi-Fi y el cortafuegos.", "Exportar texturas", "Llamadas de dibujo por fotograma", "Salida", "Código QR al iniciar",
+     "Juega con tu móvil", "Escribe tu nombre y prepárate.", "Pulsa el botón rojo para continuar"},
+    {"nl",
+     "Instellingen", "Volume", "Framelimiet", "Onbeperkt", "Prestatiegegevens",
+     "Schermmodus", "Randloos", "Venster", "Venstergrootte", "Beeldverhouding",
+     "Interne resolutie", "Schaalfilter", "Bilineair", "Scherpte", "Studioprofiel",
+     "Prestaties", "Gebalanceerd", "Kwaliteit", "Vloerreflecties", "Eenvoudig",
+     "Studiogloed", "Publieksverlichting", "Texturen vervangen", "Texturen automatisch opschalen", "Knopindeling",
+     "Buzzerplaatsen", "Knoppen bij antwoorden", "Geavanceerde opties", "Standaardindeling", "Drukduur",
+     "Controllers op de achtergrond", "Controllers", "Toetsenbord", "Terug", "Annuleren",
+     "Opslaan en herstarten", "Spel afsluiten", "Deelname", "Vergrendeld", "Open",
+     "Verwijderen", "Link kopiëren", "Scan met je telefoon op dezelfde wifi.", "Ontgrendeld", "Rood",
+     "Geel", "Groen", "Oranje", "Blauw", "Aanpassen",
+     "Druk op een knop", "Aangepast", "Offlinemodus", "GPU-stuurprogramma", "Schermbuzzers",
+     "Automatisch verbergen", "Altijd zichtbaar", "Niet beschikbaar", "Toegepast", "Schakel telefoonbuzzers in voor de QR-code.",
+     "Gebruik een vertrouwd netwerk. Controleer wifi-isolatie en firewall.", "Texturen exporteren", "Tekenaanroepen per frame", "Uitvoer", "QR-code bij opstarten",
+     "Speel met je telefoon", "Vul je naam in en meld je klaar.", "Druk op de rode knop om verder te gaan"},
+    {"pt",
+     "Definições", "Volume", "Limite de fotogramas", "Sem limite", "Indicadores de desempenho",
+     "Modo de ecrã", "Sem margens", "Janela", "Tamanho da janela", "Proporções",
+     "Resolução interna", "Filtro de escala", "Bilinear", "Nitidez", "Perfil do estúdio",
+     "Desempenho", "Equilibrado", "Qualidade", "Reflexos no chão", "Simples",
+     "Brilho do estúdio", "Iluminação do público", "Substituir texturas", "Ampliação automática de texturas", "Configurar botões",
+     "Lugares de buzzer", "Botões nas respostas", "Opções avançadas", "Esquema predefinido", "Duração do toque",
+     "Comandos em segundo plano", "Comandos", "Teclado", "Voltar", "Cancelar",
+     "Guardar e reiniciar", "Sair do jogo", "Entrada", "Bloqueada", "Aberta",
+     "Remover", "Copiar ligação", "Leia com o telemóvel na mesma rede Wi-Fi.", "Desbloqueado", "Vermelho",
+     "Amarelo", "Verde", "Laranja", "Azul", "Ajustar",
+     "Prima um botão", "Personalizado", "Modo offline", "Controlador GPU", "Buzzers no ecrã",
+     "Ocultar automaticamente", "Sempre visíveis", "Indisponível", "Aplicado", "Ative os buzzers móveis para ver o código QR.",
+     "Use uma rede de confiança. Verifique o isolamento Wi-Fi e a firewall.", "Exportar texturas", "Chamadas de desenho por fotograma", "Saída", "Código QR ao iniciar",
+     "Joga com o telemóvel", "Introduz o nome e prepara-te.", "Prime o botão vermelho para continuar"},
+    {"pt-BR",
+     "Configurações", "Volume", "Limite de quadros", "Sem limite", "Indicadores de desempenho",
+     "Modo de tela", "Sem bordas", "Janela", "Tamanho da janela", "Proporção da tela",
+     "Resolução interna", "Filtro de escala", "Bilinear", "Nitidez", "Perfil do estúdio",
+     "Desempenho", "Equilibrado", "Qualidade", "Reflexos no piso", "Simples",
+     "Brilho do estúdio", "Iluminação da plateia", "Substituir texturas", "Ampliação automática de texturas", "Mapear botões",
+     "Vagas para buzzers", "Botões nas respostas", "Opções avançadas", "Layout padrão", "Duração do toque",
+     "Controles em segundo plano", "Controles", "Teclado", "Voltar", "Cancelar",
+     "Salvar e reiniciar", "Sair do jogo", "Entrada", "Bloqueada", "Aberta",
+     "Remover", "Copiar link", "Escaneie com o celular na mesma rede Wi-Fi.", "Desbloqueado", "Vermelho",
+     "Amarelo", "Verde", "Laranja", "Azul", "Ajustar",
+     "Pressione um botão", "Personalizado", "Modo offline", "Driver da GPU", "Buzzers na tela",
+     "Ocultar automaticamente", "Sempre visíveis", "Indisponível", "Aplicado", "Ative os buzzers de celular para ver o código QR.",
+     "Use uma rede confiável. Verifique o isolamento Wi-Fi e o firewall.", "Exportar texturas", "Chamadas de desenho por quadro", "Saída", "Código QR ao iniciar",
+     "Jogue com o celular", "Digite seu nome e prepare-se.", "Aperte o botão vermelho para continuar"},
+    {"sv",
+     "Inställningar", "Volym", "Bildfrekvensgräns", "Obegränsad", "Prestandavisning",
+     "Visningsläge", "Kantlöst", "Fönster", "Fönsterstorlek", "Bildförhållande",
+     "Intern upplösning", "Skalningsfilter", "Bilinjärt", "Skärpa", "Studioprofil",
+     "Prestanda", "Balanserad", "Kvalitet", "Golvreflektioner", "Enkla",
+     "Studioglöd", "Publikbelysning", "Ersätt texturer", "Automatisk texturskalning", "Knappinställningar",
+     "Buzzerplatser", "Knappar vid svar", "Avancerade alternativ", "Standardlayout", "Trycktid",
+     "Handkontroller i bakgrunden", "Handkontroller", "Tangentbord", "Tillbaka", "Avbryt",
+     "Spara och starta om", "Avsluta spelet", "Anslutning", "Låst", "Öppen",
+     "Ta bort", "Kopiera länk", "Skanna med mobilen på samma wifi.", "Upplåst", "Röd",
+     "Gul", "Grön", "Orange", "Blå", "Justera",
+     "Tryck på en knapp", "Anpassad", "Offlineläge", "GPU-drivrutin", "Skärmknappar",
+     "Dölj automatiskt", "Alltid synliga", "Ej tillgänglig", "Tillämpat", "Aktivera mobilknappar för att visa QR-koden.",
+     "Använd ett betrott nätverk. Kontrollera wifi-isolering och brandvägg.", "Exportera texturer", "Ritanrop per bildruta", "Utdata", "QR-kod vid start",
+     "Spela med mobilen", "Skriv ditt namn och gör dig redo.", "Tryck på den röda knappen för att fortsätta"},
+    {"da",
+     "Indstillinger", "Lydstyrke", "Billedfrekvensgrænse", "Ubegrænset", "Ydelsesvisning",
+     "Skærmtilstand", "Uden kant", "Vindue", "Vinduesstørrelse", "Billedformat",
+     "Intern opløsning", "Skaleringsfilter", "Bilineært", "Skarphed", "Studieprofil",
+     "Ydelse", "Balanceret", "Kvalitet", "Gulvrefleksioner", "Enkle",
+     "Studieglød", "Publikumslys", "Erstat teksturer", "Automatisk teksturskalering", "Knaptildeling",
+     "Buzzerpladser", "Knapper ved svar", "Avancerede valg", "Standardlayout", "Trykvarighed",
+     "Controllere i baggrunden", "Controllere", "Tastatur", "Tilbage", "Annuller",
+     "Gem og genstart", "Afslut spil", "Adgang", "Låst", "Åben",
+     "Fjern", "Kopiér link", "Scan med mobilen på samme wi-fi.", "Låst op", "Rød",
+     "Gul", "Grøn", "Orange", "Blå", "Justér",
+     "Tryk på en knap", "Tilpasset", "Offlinetilstand", "GPU-driver", "Skærmknapper",
+     "Skjul automatisk", "Altid synlige", "Ikke tilgængelig", "Anvendt", "Aktivér mobilknapper for at vise QR-koden.",
+     "Brug et sikkert netværk. Tjek wi-fi-isolering og firewall.", "Eksportér teksturer", "Tegnekald pr. billede", "Udgang", "QR-kode ved start",
+     "Spil med mobilen", "Skriv dit navn, og gør dig klar.", "Tryk på den røde knap for at fortsætte"},
+    {"no",
+     "Innstillinger", "Volum", "Bildefrekvensgrense", "Ubegrenset", "Ytelsesvisning",
+     "Skjermmodus", "Kantløs", "Vindu", "Vindusstørrelse", "Sideforhold",
+     "Intern oppløsning", "Skaleringsfilter", "Bilineært", "Skarphet", "Studioprofil",
+     "Ytelse", "Balansert", "Kvalitet", "Gulvrefleksjoner", "Enkle",
+     "Studioglød", "Publikumslys", "Erstatt teksturer", "Automatisk teksturskalering", "Knappetilordning",
+     "Buzzerplasser", "Knapper ved svar", "Avanserte valg", "Standardoppsett", "Trykkvarighet",
+     "Kontrollere i bakgrunnen", "Kontrollere", "Tastatur", "Tilbake", "Avbryt",
+     "Lagre og start på nytt", "Avslutt spillet", "Tilgang", "Låst", "Åpen",
+     "Fjern", "Kopier lenke", "Skann med mobilen på samme wifi.", "Låst opp", "Rød",
+     "Gul", "Grønn", "Oransje", "Blå", "Juster",
+     "Trykk på en knapp", "Tilpasset", "Frakoblet modus", "GPU-driver", "Skjermknapper",
+     "Skjul automatisk", "Alltid synlige", "Utilgjengelig", "Brukt", "Aktiver mobilknapper for å vise QR-koden.",
+     "Bruk et pålitelig nettverk. Sjekk wifi-isolering og brannmur.", "Eksporter teksturer", "Tegnekall per bilde", "Utgang", "QR-kode ved oppstart",
+     "Spill med mobilen", "Skriv navnet ditt og gjør deg klar.", "Trykk på den røde knappen for å fortsette"},
+    {"fi",
+     "Asetukset", "Äänenvoimakkuus", "Kuvataajuusraja", "Rajaton", "Suorituskykytiedot",
+     "Näyttötila", "Reunaton", "Ikkuna", "Ikkunan koko", "Kuvasuhde",
+     "Sisäinen tarkkuus", "Skaalaussuodatin", "Bilineaarinen", "Terävyys", "Studioprofiili",
+     "Suorituskyky", "Tasapainoinen", "Laatu", "Lattiaheijastukset", "Yksinkertaiset",
+     "Studion hehku", "Yleisön valaistus", "Korvaa tekstuurit", "Tekstuurien automaattiskaalaus", "Painikemääritykset",
+     "Summeripaikat", "Vastausten painikevihjeet", "Lisäasetukset", "Oletusasettelu", "Painalluksen kesto",
+     "Ohjaimet taustalla", "Ohjaimet", "Näppäimistö", "Takaisin", "Peruuta",
+     "Tallenna ja käynnistä uudelleen", "Lopeta peli", "Liittyminen", "Lukittu", "Avoin",
+     "Poista", "Kopioi linkki", "Skannaa puhelimella samassa Wi-Fi-verkossa.", "Avattu", "Punainen",
+     "Keltainen", "Vihreä", "Oranssi", "Sininen", "Säädä",
+     "Paina painiketta", "Mukautettu", "Offline-tila", "GPU-ajuri", "Näyttösummerit",
+     "Piilota automaattisesti", "Aina näkyvissä", "Ei saatavilla", "Otettu käyttöön", "Ota puhelinsummerit käyttöön nähdäksesi QR-koodin.",
+     "Käytä luotettua verkkoa. Tarkista Wi-Fi-eristys ja palomuuri.", "Vie tekstuurit", "Piirtokutsut kuvaa kohti", "Lähtö", "QR-koodi alussa",
+     "Pelaa puhelimella", "Kirjoita nimesi ja valmistaudu.", "Jatka painamalla punaista painiketta"},
+    {"ru",
+     "Настройки", "Громкость", "Лимит кадров", "Без ограничений", "Показатели производительности",
+     "Режим экрана", "Без рамки", "В окне", "Размер окна", "Формат экрана",
+     "Внутреннее разрешение", "Фильтр масштабирования", "Билинейный", "Резкость", "Профиль студии",
+     "Скорость", "Баланс", "Качество", "Отражения на полу", "Простые",
+     "Свечение студии", "Освещение зрителей", "Замена текстур", "Автомасштабирование текстур", "Назначение кнопок",
+     "Места для пультов", "Подсказки кнопок на ответах", "Дополнительные настройки", "Стандартная раскладка", "Длительность нажатия",
+     "Геймпады в фоне", "Геймпады", "Клавиатура", "Назад", "Отмена",
+     "Сохранить и перезапустить", "Выйти из игры", "Вход", "Закрыт", "Открыт",
+     "Удалить", "Копировать ссылку", "Сканируйте телефоном в той же сети Wi-Fi.", "Получено", "Красная",
+     "Жёлтая", "Зелёная", "Оранжевая", "Синяя", "Изменить",
+     "Нажмите кнопку", "Свой", "Автономный режим", "Драйвер GPU", "Экранные пульты",
+     "Автоскрытие", "Всегда видны", "Недоступно", "Применено", "Включите пульты на телефонах для показа QR-кода.",
+     "Используйте доверенную сеть. Проверьте изоляцию Wi-Fi и брандмауэр.", "Сохранение текстур", "Вызовы отрисовки на кадр", "Вывод", "QR-код при запуске",
+     "Играйте с телефона", "Введите имя и подтвердите готовность.", "Нажмите красную кнопку, чтобы продолжить"},
+    {"cs",
+     "Nastavení", "Hlasitost", "Limit snímků", "Bez omezení", "Ukazatele výkonu",
+     "Režim zobrazení", "Bez okrajů", "V okně", "Velikost okna", "Poměr stran",
+     "Vnitřní rozlišení", "Filtr škálování", "Bilineární", "Ostrost", "Profil studia",
+     "Výkon", "Vyvážený", "Kvalita", "Odrazy na podlaze", "Jednoduché",
+     "Záře studia", "Osvětlení publika", "Nahrazení textur", "Automatické zvětšení textur", "Přiřazení tlačítek",
+     "Místa pro ovladače", "Tlačítka u odpovědí", "Pokročilé možnosti", "Výchozí rozložení", "Délka stisku",
+     "Gamepady na pozadí", "Gamepady", "Klávesnice", "Zpět", "Zrušit",
+     "Uložit a restartovat", "Ukončit hru", "Připojení", "Zamčeno", "Otevřeno",
+     "Odebrat", "Kopírovat odkaz", "Naskenujte telefonem ve stejné síti Wi-Fi.", "Odemčeno", "Červená",
+     "Žlutá", "Zelená", "Oranžová", "Modrá", "Upravit",
+     "Stiskněte tlačítko", "Vlastní", "Režim offline", "Ovladač GPU", "Tlačítka na obrazovce",
+     "Automaticky skrýt", "Vždy viditelné", "Nedostupné", "Použito", "Zapněte mobilní ovladače pro zobrazení QR kódu.",
+     "Použijte důvěryhodnou síť. Zkontrolujte izolaci Wi-Fi a firewall.", "Uložit textury", "Vykreslovací volání na snímek", "Výstup", "QR kód při spuštění",
+     "Hraj na telefonu", "Zadej jméno a připrav se.", "Pokračuj červeným tlačítkem"},
+    {"el",
+     "Ρυθμίσεις", "Ένταση", "Όριο καρέ", "Χωρίς όριο", "Ένδειξη επιδόσεων",
+     "Λειτουργία οθόνης", "Χωρίς πλαίσιο", "Παράθυρο", "Μέγεθος παραθύρου", "Αναλογία εικόνας",
+     "Εσωτερική ανάλυση", "Φίλτρο κλιμάκωσης", "Διγραμμικό", "Ευκρίνεια", "Προφίλ στούντιο",
+     "Επιδόσεις", "Ισορροπία", "Ποιότητα", "Αντανακλάσεις δαπέδου", "Απλές",
+     "Λάμψη στούντιο", "Φωτισμός κοινού", "Αντικατάσταση υφών", "Αυτόματη μεγέθυνση υφών", "Αντιστοίχιση κουμπιών",
+     "Θέσεις βομβητών", "Κουμπιά στις απαντήσεις", "Επιλογές για προχωρημένους", "Προεπιλογή", "Διάρκεια πατήματος",
+     "Χειριστήρια στο παρασκήνιο", "Χειριστήρια", "Πληκτρολόγιο", "Πίσω", "Ακύρωση",
+     "Αποθήκευση και επανεκκίνηση", "Έξοδος από το παιχνίδι", "Συμμετοχή", "Κλειστή", "Ανοιχτή",
+     "Αφαίρεση", "Αντιγραφή συνδέσμου", "Σαρώστε με κινητό στο ίδιο Wi-Fi.", "Ξεκλειδώθηκε", "Κόκκινο",
+     "Κίτρινο", "Πράσινο", "Πορτοκαλί", "Μπλε", "Αλλαγή",
+     "Πατήστε κουμπί", "Προσαρμογή", "Εκτός σύνδεσης", "Πρόγραμμα οδήγησης GPU", "Βομβητές οθόνης",
+     "Αυτόματη απόκρυψη", "Πάντα ορατοί", "Μη διαθέσιμο", "Εφαρμόστηκε", "Ενεργοποιήστε τα κινητά για να δείτε τον κωδικό QR.",
+     "Χρησιμοποιήστε έμπιστο δίκτυο. Ελέγξτε την απομόνωση Wi-Fi και το τείχος προστασίας.", "Εξαγωγή υφών", "Κλήσεις σχεδίασης ανά καρέ", "Έξοδος", "Κωδικός QR στην εκκίνηση",
+     "Παίξε με το κινητό σου", "Γράψε το όνομά σου και ετοιμάσου.", "Πάτησε το κόκκινο κουμπί για να συνεχίσεις"},
+    {"hr",
+     "Postavke", "Glasnoća", "Ograničenje sličica", "Bez ograničenja", "Prikaz performansi",
+     "Način prikaza", "Bez obruba", "Prozor", "Veličina prozora", "Omjer slike",
+     "Unutarnja razlučivost", "Filtar skaliranja", "Bilinearni", "Oštrina", "Profil studija",
+     "Performanse", "Uravnotežen", "Kvaliteta", "Odrazi na podu", "Jednostavni",
+     "Sjaj studija", "Rasvjeta publike", "Zamijeni teksture", "Automatsko povećanje tekstura", "Dodjela tipki",
+     "Mjesta za zujalice", "Tipke uz odgovore", "Napredne mogućnosti", "Zadani raspored", "Trajanje pritiska",
+     "Kontroleri u pozadini", "Kontroleri", "Tipkovnica", "Natrag", "Odustani",
+     "Spremi i ponovno pokreni", "Izađi iz igre", "Pridruživanje", "Zaključano", "Otvoreno",
+     "Ukloni", "Kopiraj poveznicu", "Skeniraj telefonom na istoj Wi-Fi mreži.", "Otključano", "Crvena",
+     "Žuta", "Zelena", "Narančasta", "Plava", "Prilagodi",
+     "Pritisni tipku", "Prilagođeno", "Izvanmrežni način", "Upravljački program GPU-a", "Zujalice na zaslonu",
+     "Automatski sakrij", "Uvijek vidljive", "Nedostupno", "Primijenjeno", "Uključi mobilne zujalice za prikaz QR koda.",
+     "Koristi pouzdanu mrežu. Provjeri Wi-Fi izolaciju i vatrozid.", "Izvoz tekstura", "Pozivi crtanja po sličici", "Izlaz", "QR kod pri pokretanju",
+     "Igraj na telefonu", "Upiši ime i pripremi se.", "Pritisni crvenu tipku za nastavak"},
+    {"hu",
+     "Beállítások", "Hangerő", "Képkockakorlát", "Korlátlan", "Teljesítményadatok",
+     "Képernyőmód", "Keret nélküli", "Ablakos", "Ablakméret", "Képarány",
+     "Belső felbontás", "Felskálázási szűrő", "Bilineáris", "Élesség", "Stúdióprofil",
+     "Teljesítmény", "Kiegyensúlyozott", "Minőség", "Padlótükröződés", "Egyszerű",
+     "Stúdiófény", "Közönségvilágítás", "Textúrák cseréje", "Automatikus textúranagyítás", "Gombkiosztás",
+     "Játékoshelyek", "Gombok a válaszokon", "Speciális beállítások", "Alapértelmezett kiosztás", "Nyomás időtartama",
+     "Háttérben működő kontrollerek", "Kontrollerek", "Billentyűzet", "Vissza", "Mégse",
+     "Mentés és újraindítás", "Kilépés a játékból", "Csatlakozás", "Zárt", "Nyitott",
+     "Eltávolítás", "Hivatkozás másolása", "Olvasd be telefonnal ugyanazon a Wi-Fi-hálózaton.", "Feloldva", "Piros",
+     "Sárga", "Zöld", "Narancs", "Kék", "Módosítás",
+     "Nyomj meg egy gombot", "Egyéni", "Offline mód", "GPU-illesztőprogram", "Képernyőgombok",
+     "Automatikus elrejtés", "Mindig látható", "Nem érhető el", "Alkalmazva", "A QR-kódhoz engedélyezd a telefonos gombokat.",
+     "Használj megbízható hálózatot. Ellenőrizd a Wi-Fi-elkülönítést és a tűzfalat.", "Textúrák mentése", "Rajzolási hívások képkockánként", "Kimenet", "QR-kód indításkor",
+     "Játssz a telefonoddal", "Írd be a neved, és készülj fel.", "A folytatáshoz nyomd meg a piros gombot"},
+    {"tr",
+     "Ayarlar", "Ses düzeyi", "Kare sınırı", "Sınırsız", "Performans göstergesi",
+     "Ekran modu", "Kenarlıksız", "Pencereli", "Pencere boyutu", "En boy oranı",
+     "İç çözünürlük", "Ölçekleme filtresi", "Çift doğrusal", "Keskinlik", "Stüdyo profili",
+     "Performans", "Dengeli", "Kalite", "Zemin yansımaları", "Basit",
+     "Stüdyo parıltısı", "Seyirci ışıkları", "Dokuları değiştir", "Otomatik doku büyütme", "Tuş atamaları",
+     "Buton yuvaları", "Yanıtlarda tuş ipuçları", "Gelişmiş seçenekler", "Varsayılan düzen", "Basış süresi",
+     "Arka planda kontrolcüler", "Kontrolcüler", "Klavye", "Geri", "İptal",
+     "Kaydet ve yeniden başlat", "Oyundan çık", "Katılım", "Kilitli", "Açık",
+     "Kaldır", "Bağlantıyı kopyala", "Aynı Wi-Fi ağındaki telefonla tarayın.", "Kilidi açıldı", "Kırmızı",
+     "Sarı", "Yeşil", "Turuncu", "Mavi", "Ayarla",
+     "Bir tuşa basın", "Özel", "Çevrimdışı mod", "GPU sürücüsü", "Ekran butonları",
+     "Otomatik gizle", "Her zaman görünür", "Kullanılamıyor", "Uygulandı", "QR kodu için telefon butonlarını etkinleştirin.",
+     "Güvenilir ağ kullanın. Wi-Fi yalıtımını ve güvenlik duvarını kontrol edin.", "Dokuları dışa aktar", "Kare başına çizim çağrısı", "Çıkış", "Açılışta QR kodu",
+     "Telefonunla oyna", "Adını gir ve hazırlan.", "Devam etmek için kırmızı tuşa bas"},
+    {"uk",
+     "Налаштування", "Гучність", "Ліміт кадрів", "Без обмежень", "Показники продуктивності",
+     "Режим екрана", "Без рамки", "У вікні", "Розмір вікна", "Пропорції",
+     "Внутрішня роздільність", "Фільтр масштабування", "Білінійний", "Різкість", "Профіль студії",
+     "Швидкодія", "Баланс", "Якість", "Відбиття на підлозі", "Спрощені",
+     "Сяйво студії", "Освітлення глядачів", "Заміна текстур", "Автомасштабування текстур", "Призначення кнопок",
+     "Місця для пультів", "Підказки кнопок на відповідях", "Додаткові параметри", "Типова розкладка", "Тривалість натискання",
+     "Геймпади у фоні", "Геймпади", "Клавіатура", "Назад", "Скасувати",
+     "Зберегти й перезапустити", "Вийти з гри", "Приєднання", "Закрито", "Відкрито",
+     "Вилучити", "Копіювати посилання", "Скануйте телефоном у тій самій мережі Wi-Fi.", "Відкрито", "Червона",
+     "Жовта", "Зелена", "Помаранчева", "Синя", "Змінити",
+     "Натисніть кнопку", "Власне", "Автономний режим", "Драйвер GPU", "Екранні пульти",
+     "Автоматично ховати", "Завжди видимі", "Недоступно", "Застосовано", "Увімкніть мобільні пульти для показу QR-коду.",
+     "Використовуйте довірену мережу. Перевірте ізоляцію Wi-Fi і брандмауер.", "Збереження текстур", "Виклики малювання на кадр", "Вивід", "QR-код під час запуску",
+     "Грай з телефона", "Введи ім’я та підтвердь готовність.", "Натисни червону кнопку, щоб продовжити"},
+    {"ja",
+     "設定", "音量", "フレームレート上限", "無制限", "パフォーマンス表示",
+     "画面モード", "ボーダーレス", "ウィンドウ", "ウィンドウサイズ", "画面比率",
+     "内部解像度", "拡大フィルター", "バイリニア", "鮮明度", "スタジオ設定",
+     "速度優先", "バランス", "画質優先", "床の反射", "簡易",
+     "光のにじみ", "観客席の照明", "テクスチャの差し替え", "テクスチャの自動拡大", "ボタン割り当て",
+     "ブザー数", "回答ボタンのヒント", "詳細設定", "標準配置", "入力の保持時間",
+     "バックグラウンド入力", "ゲームパッド", "キーボード", "戻る", "キャンセル",
+     "保存して再起動", "ゲームを終了", "参加", "ロック中", "受付中",
+     "削除", "リンクをコピー", "同じWi-Fiのスマホで読み取ってください。", "獲得済み", "赤",
+     "黄", "緑", "オレンジ", "青", "調整",
+     "ボタンを押してください", "カスタム", "オフラインモード", "GPUドライバー", "画面ブザー",
+     "自動で隠す", "常に表示", "利用不可", "適用済み", "スマホブザーを有効にするとQRコードが表示されます。",
+     "信頼できるネットワークでWi-Fiの端末間通信とファイアウォールを確認してください。", "テクスチャの保存", "フレームごとの描画回数", "出力", "起動時にQRコードを表示",
+     "スマホで遊ぼう", "名前を入力して準備しましょう。", "赤いボタンを押して次へ"},
+    {"ko",
+     "설정", "음량", "프레임 제한", "무제한", "성능 표시",
+     "화면 모드", "테두리 없음", "창 모드", "창 크기", "화면 비율",
+     "내부 해상도", "확대 필터", "이중 선형", "선명도", "스튜디오 프로필",
+     "성능", "균형", "화질", "바닥 반사", "간단히",
+     "빛 번짐", "관객 조명", "텍스처 교체", "자동 텍스처 확대", "버튼 지정",
+     "버저 슬롯", "답변 버튼 힌트", "고급 옵션", "기본 배치", "입력 유지 시간",
+     "백그라운드 게임패드", "게임패드", "키보드", "뒤로", "취소",
+     "저장 후 다시 시작", "게임 종료", "참가", "잠김", "열림",
+     "제거", "링크 복사", "같은 Wi-Fi에 연결된 휴대폰으로 스캔하세요.", "잠금 해제", "빨강",
+     "노랑", "초록", "주황", "파랑", "조절",
+     "버튼을 누르세요", "사용자 지정", "오프라인 모드", "GPU 드라이버", "화면 버저",
+     "자동 숨김", "항상 표시", "사용 불가", "적용됨", "휴대폰 버저를 켜면 QR 코드가 표시됩니다.",
+     "신뢰하는 네트워크에서 Wi-Fi 격리와 방화벽을 확인하세요.", "텍스처 저장", "프레임당 그리기 호출", "출력", "시작 시 QR 코드 표시",
+     "휴대폰으로 플레이하세요", "이름을 입력하고 준비하세요.", "빨간 버튼을 눌러 계속하세요"},
+    {"zh",
+     "设置", "音量", "帧率上限", "无限制", "性能显示",
+     "显示模式", "无边框", "窗口", "窗口大小", "宽高比",
+     "内部分辨率", "放大滤镜", "双线性", "锐度", "演播室配置",
+     "性能", "均衡", "画质", "地板反射", "简化",
+     "演播室辉光", "观众席灯光", "替换纹理", "自动放大纹理", "按键映射",
+     "抢答器数量", "答案按键提示", "高级选项", "默认布局", "按键保持时间",
+     "后台手柄输入", "手柄", "键盘", "返回", "取消",
+     "保存并重启", "退出游戏", "加入", "已锁定", "开放",
+     "移除", "复制链接", "请用连接同一 Wi-Fi 的手机扫码。", "已解锁", "红色",
+     "黄色", "绿色", "橙色", "蓝色", "调整",
+     "请按键", "自定义", "离线模式", "GPU 驱动", "屏幕抢答器",
+     "自动隐藏", "始终显示", "不可用", "已应用", "开启手机抢答器即可显示二维码。",
+     "请使用可信网络并检查 Wi-Fi 隔离和防火墙设置。", "导出纹理", "每帧绘制调用", "输出", "启动时显示二维码",
+     "用手机玩游戏", "输入名字并准备。", "按红色按钮继续"},
+};
+
+constexpr bool valid() {
+    if (std::size(catalog) != std::size(buzz_mod_ui::catalog)) return false;
+    for (unsigned i=0; i<std::size(catalog); ++i)
+        if (!catalog[i].phoneContinue || std::string_view(catalog[i].code)!=buzz_mod_ui::catalog[i].code) return false;
+    return true;
+}
+static_assert(valid());
+constexpr const Strings& get(std::string_view code) {
+    for (const auto& row:catalog) if (code==row.code) return row;
+    return catalog[0];
+}
+}

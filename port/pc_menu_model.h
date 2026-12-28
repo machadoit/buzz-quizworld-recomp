@@ -102,7 +102,7 @@ public:
         if(page_==MenuPage::settings)return tab_==MenuTab::display?(mobile_?3:6):tab_==MenuTab::graphics?(studio_controls_?(mobile_?6:7):3):4;
         if(page_==MenuPage::trophies)return trophy_count_;
         // Mobile: Controls adds the on-screen buzzer row, Quit adds Restart.
-        return page_==MenuPage::controllers?(mobile_?5:4):page_==MenuPage::phones?5:
+        return page_==MenuPage::controllers?(mobile_?5:4):page_==MenuPage::phones?6:
             page_==MenuPage::bindings?8:
             page_==MenuPage::controller_options?4:page_==MenuPage::phone_seats?9:3;
     }

@@ -121,7 +121,7 @@ uint64_t input_buttons()
             if(complete)pulses|=test_mailbox.consume(command);
         }
     }
-    return buzz_input_poll(pulses);
+    return buzz_input::startup_card.filter(buzz_input_poll(pulses));
 }
 
 uint32_t control_response(const Transfer& t)
@@ -184,6 +184,13 @@ void worker()
             if (online && !transfers.empty() && transfers.front().due<=now_ms()) {
                 t=transfers.front(); transfers.pop_front(); have=true;
             }
+        }
+        // A paused startup screen has no guest transfers. Keep the same
+        // physical, keyboard, pad and phone routing active while it waits.
+        if (!have && buzz_input::startup_card.visible) {
+            static uint64_t next_poll=0;
+            const auto time=now_ms();
+            if(time>=next_poll){next_poll=time+8;input_buttons();}
         }
         if (have) {
             uint32_t count=0, status=0;

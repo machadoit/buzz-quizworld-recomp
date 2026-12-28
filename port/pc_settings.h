@@ -42,6 +42,7 @@ struct Preferences {
     bool offline = true;
     Renderer renderer = Renderer::automatic;
     bool phone_buzzers = false;
+    bool phone_startup_qr = true;
     unsigned phone_port = 8073;
 };
 bool operator==(const Preferences&, const Preferences&);

@@ -1,6 +1,7 @@
 #pragma once
 // Platform-independent input contract. Providers never know about USB/guest RAM.
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -16,6 +17,22 @@ constexpr uint64_t bits(unsigned player, uint8_t buttons) {
 constexpr uint32_t receiver_bits(uint64_t state,unsigned receiver) {
     return receiver<2 ? uint32_t((state>>(receiver*20))&0xfffffu) : 0;
 }
+
+// The startup card owns input until the first red press is released.
+// This runs before the title polls either USB receiver.
+struct StartupCard {
+    std::atomic<bool> visible{false};
+    uint64_t blocked=0; // buzzer worker only
+    uint64_t filter(uint64_t state){
+        blocked&=state;
+        if(!visible.load())return state&~blocked;
+        blocked=state;
+        constexpr uint64_t redMask=valid_mask/31;
+        if(state&redMask)visible=false;
+        return 0;
+    }
+};
+inline StartupCard startup_card;
 
 // Serialized by the host adapter. Independent providers cannot release each
 // other's buttons. Rising edges survive a short down/up between USB polls.
