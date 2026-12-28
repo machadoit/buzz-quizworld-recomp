@@ -1,6 +1,7 @@
 #pragma once
 #include <atomic>
 #include "mod_catalog.h"
+#include "narrator.h"
 #include <cstdint>
 #include <cstring>
 
@@ -112,21 +113,28 @@ struct Track {
 
 inline void mix(float* stereo,size_t frames){
     static Track bed,host,fx;
+    const float narration=buzz_narrator::volume.load()*.0078f;
     fx.update(effect);
     static float backing=1;
     bed.update(music);
     host.update(speech);
     for(size_t i=0;i<frames;++i){
-        if(!host.clip && !bed.clip && !fx.clip && backing==1)break;
-        float target=host.clip ? .28f : bed.clip ? .45f : 1.f;
+        const bool reading=buzz_narrator::box.active();
+        if(reading && !narration)buzz_narrator::box.ready.store(false);
+        if((!reading || !narration) && !host.clip && !bed.clip && !fx.clip && backing==1)break;
+        float target=(host.clip || (reading && narration)) ? .28f : bed.clip ? .45f : 1.f;
         backing=std::clamp(target,backing-.0004f,backing+.0001f);
         auto out=stereo+2*i;
         out[0]*=backing;out[1]*=backing;
         bed.mix(out,host.clip ? .18f : .52f);
         host.mix(out,.78f);
+        if(reading && narration){
+            float voice=buzz_narrator::box.sample()*narration;
+            out[0]+=voice;out[1]+=voice;
+        }
         fx.mix(out,1.f);
         for(int c=0;c<2;++c)out[c]=std::clamp(out[c],-1.f,1.f);
     }
-    speaking.store(host.clip!=nullptr);
+    speaking.store(host.clip!=nullptr || buzz_narrator::box.ready.load());
 }
 }

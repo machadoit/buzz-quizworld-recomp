@@ -54,6 +54,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LP
 #include <imgui_impl_sdl2.h>
 #endif
 #include <imgui.h>
+#include "narrator_control.h"
 #include "pc_mod_manager.h"
 #include "round_caption.h"
 #include "mod_catalog.h"
@@ -148,14 +149,15 @@ constexpr bool mobile_ui=true;  // touch-sized layout, Android rows
 constexpr bool mobile_ui=false;
 #endif
 #ifdef BUZZ_STUDIO_CONTROLS
-buzz_pc::MenuModel menu(true,trophy_count,mobile_ui);
+buzz_pc::MenuModel menu(true,trophy_count,mobile_ui,buzz_narrator::Control::available());
 #else
-buzz_pc::MenuModel menu(false,trophy_count,mobile_ui);
+buzz_pc::MenuModel menu(false,trophy_count,mobile_ui,buzz_narrator::Control::available());
 #endif
 buzz_pc::Preferences preferences;
 buzz_input::Config input;
 buzz_phone::Status phone_status;
 std::string status;
+buzz_narrator::Control narrator;
 uint64_t menu_ticks(){
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -291,6 +293,9 @@ void navigate(buzz_pc::MenuAction action) {
         }
         return;
     }
+    if(menu.page()==buzz_pc::MenuPage::narrator_confirm &&
+       (action==buzz_pc::MenuAction::back || action==buzz_pc::MenuAction::toggle))
+        narrator.stop();
     const bool before=menu.open();menu.navigate(action);
     if(menu.open()&&!before)opened();
     if(before&&!menu.open()) {
@@ -372,6 +377,12 @@ void act(buzz_pc::MenuAction action) {
         else if(setting==buzz_pc::row_quit)menu.show(MenuPage::quit_confirm);
         return;
     }
+    if(menu.page()==MenuPage::narrator_confirm){
+        if(!accept)return;
+        if(row==1)narrator.confirm();else narrator.stop();
+        menu.back();menu.select_setting(buzz_pc::row_narrator);
+        return;
+    }
     if(menu.page()==MenuPage::mods){if(accept)mod_action(row);return;}
     if(menu.page()==MenuPage::trophies)return;
     if(menu.page()==MenuPage::quit_confirm) {
@@ -436,6 +447,17 @@ void act(buzz_pc::MenuAction action) {
     if(menu.page()==MenuPage::settings) {
         using namespace buzz_pc;
         if(setting==row_volume&&!accept){preferences.volume_percent=unsigned(std::clamp(int(preferences.volume_percent)+direction*5,0,100));apply_live();}
+        else if(setting==row_narrator){
+            status.clear();
+            using N=buzz_narrator::Control;
+            if(narrator.phase==N::consent)menu.show(MenuPage::narrator_confirm);
+            else if(narrator.phase==N::error||narrator.phase==N::off){
+                if(accept||direction>0)narrator.start();
+            }else if(narrator.phase!=N::stopping && (accept||direction<0))narrator.stop();
+        }
+        else if(setting==row_narrator_volume&&!accept){
+            buzz_narrator::volume.store(std::clamp(buzz_narrator::volume.load()+direction*5,0,100));
+        }
         else if(setting==row_frame_lock){preferences.fps_limit=buzz_pc::next_frame_limit(preferences.fps_limit,direction);apply_live();}
         else if(setting==row_performance_overlay){preferences.performance_overlay=!preferences.performance_overlay;apply_live();fprintf(stderr,"[pc-menu] performance overlay=%d\n",buzz_pc_performance_overlay_enabled());}
         else if(setting==row_display_mode){preferences.fullscreen=!preferences.fullscreen;apply_live();}
@@ -735,6 +757,7 @@ std::string row_label(int row) {
     const int setting=menu.setting_row(row);
     if(menu.root()&&setting>=buzz_pc::row_save)
         return setting==buzz_pc::row_save?tr.save:setting==buzz_pc::row_return?tr.resume:tr.quit;
+    if(menu.page()==MenuPage::narrator_confirm)return row==0?t.cancel:t.download;
     if(menu.page()==MenuPage::quit_confirm){
         return row==0?tr.resume:row==1?t.restart:t.exit;
     }
@@ -778,6 +801,19 @@ std::string row_label(int row) {
         using namespace buzz_pc;
         const auto size=[](unsigned w,unsigned h){return std::to_string(w)+"x"+std::to_string(h);};
         switch(setting) {
+            case row_narrator:{
+                using C=buzz_narrator::Control;
+                switch(narrator.phase){
+                    case C::on:return note(t.reader)+tr.on+"  "+narrator.detail;
+                    case C::error:return note(t.reader)+tr.off+"  ["+t.retry+"]";
+                    case C::checking:return note(t.reader)+tr.language+"…";
+                    case C::consent:return note(t.reader)+tr.download;
+                    case C::loading:return note(t.reader)+tr.downloading+"…";
+                    case C::stopping:return note(t.reader)+t.cancel+"…";
+                    default:return note(t.reader)+tr.off;
+                }
+            }
+            case row_narrator_volume:return note(t.readerVolume)+std::to_string(buzz_narrator::volume.load())+"%";
             case row_volume:return note(t.volume)+std::to_string(preferences.volume_percent)+"%";
             case row_frame_lock:return note(t.limit)+(preferences.fps_limit?std::to_string(preferences.fps_limit)+" FPS":std::string(t.unlimited));
             case row_performance_overlay:return note(t.hud)+flag(preferences.performance_overlay);
@@ -840,7 +876,7 @@ std::string row_label(int row) {
 }
 bool row_adjustable(int row) {
     const int setting=menu.setting_row(row);
-    return (menu.page()==buzz_pc::MenuPage::settings&&(setting==buzz_pc::row_volume||setting==buzz_pc::row_frame_lock||setting==buzz_pc::row_window_size||setting==buzz_pc::row_aspect_ratio||setting==buzz_pc::row_render_scale||setting==buzz_pc::row_sharpness||setting==buzz_pc::row_gpu_driver))||
+    return (menu.page()==buzz_pc::MenuPage::settings&&(setting==buzz_pc::row_volume||setting==buzz_pc::row_narrator_volume||setting==buzz_pc::row_frame_lock||setting==buzz_pc::row_window_size||setting==buzz_pc::row_aspect_ratio||setting==buzz_pc::row_render_scale||setting==buzz_pc::row_sharpness||setting==buzz_pc::row_gpu_driver))||
         (mobile_ui&&menu.page()==buzz_pc::MenuPage::controllers&&row==4)||
         (menu.page()==buzz_pc::MenuPage::controller_options&&row==1)||
         (menu.page()==buzz_pc::MenuPage::bindings&&row==0)||
@@ -1328,6 +1364,7 @@ void draw_menu() {
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize,active&&menu.tabs_focused()?2*ui:0);
 
         if(tap(tr.tabs()[tab],ImVec2(tab_width,std::max(38*ui,touch)))&&binding_button<0){
+            if(menu.page()==buzz_pc::MenuPage::narrator_confirm)narrator.stop();
             menu.set_tab(buzz_pc::MenuTab(tab));status.clear();
         }
         ImGui::PopStyleVar();ImGui::PopStyleColor();if(tab+1<tab_count)ImGui::SameLine();
@@ -1342,7 +1379,9 @@ void draw_menu() {
             state,first?tr.active:"-",second?tr.active:"-");
         if(second&&input.players==4)ImGui::TextWrapped("USB 2 / %s: 8  %s",t.slots,tr.restart);
     }
-    if(!menu.root()){
+    if(menu.page()==buzz_pc::MenuPage::narrator_confirm){
+        ImGui::TextWrapped("Piper / %s / %s",tr.language,narrator.detail.c_str());
+    }else if(!menu.root()){
         const auto page=menu.page();
         ImGui::TextDisabled("%s",page==buzz_pc::MenuPage::bindings?t.bindings:
             page==buzz_pc::MenuPage::controller_options?t.advanced:
@@ -1426,7 +1465,11 @@ void draw_menu() {
             if(i<2)ImGui::SameLine();
         }
     }
-    if(!status.empty())ImGui::TextWrapped("%s",status.c_str());
+    if(menu.page()==buzz_pc::MenuPage::narrator_confirm)
+        ImGui::TextWrapped("%s",t.voiceInfo);
+    else if(menu.tab()==buzz_pc::MenuTab::general && narrator.phase==buzz_narrator::Control::error)
+        ImGui::TextWrapped("%s",narrator.detail.c_str());
+    else if(!status.empty())ImGui::TextWrapped("%s",status.c_str());
     else if(menu.tab()==buzz_pc::MenuTab::graphics||menu.page()==buzz_pc::MenuPage::controllers)
         ImGui::TextDisabled("* %s",tr.restart);
     else if(phones&&!phone_status.error.empty())ImGui::TextWrapped("%s",phone_status.error.c_str());
@@ -1597,6 +1640,19 @@ void test_actions() {
         return;
     }
     if(pause_test) {
+        if(std::string(getenv("BUZZ_PC_MENU_TEST"))=="narrator"){
+            // Exercise the overlay but never confirm a network operation.
+            if(test_stage==0){
+                navigate(buzz_pc::MenuAction::toggle);
+                menu.select_setting(buzz_pc::row_narrator);
+                ++test_stage;
+            }
+            if(test_stage==1 && elapsed>=3000){
+                act(buzz_pc::MenuAction::accept);
+                ++test_stage;
+            }
+            return;
+        }
         if(std::string(getenv("BUZZ_PC_MENU_TEST"))=="mods"){
             if(test_stage==0){
                 navigate(buzz_pc::MenuAction::toggle);
@@ -1715,6 +1771,10 @@ void draw(const ps3_host_overlay_frame* frame) {
 #else
     window=static_cast<decltype(window)>(frame->window);
 #endif
+    narrator.poll();
+    if(menu.open() && menu.tab()==buzz_pc::MenuTab::general &&
+       menu.page()==buzz_pc::MenuPage::settings && narrator.phase==buzz_narrator::Control::consent)
+        menu.show(buzz_pc::MenuPage::narrator_confirm);
     phone_control(buzz_phone::host().take_menu_command());
     test_actions();controller();startup_tick();
     const bool show_performance=buzz_pc_performance_overlay_enabled();
@@ -1818,7 +1878,7 @@ void buzz_pc_overlay_register(){
     performance_test=test&&std::string(test)=="performance";
     tabs_test=test&&std::string(test)=="tabs";
     test_mode=test&&(std::string(test)=="1"||std::string(test)=="pause"||frame_limit_test||performance_test||tabs_test);pause_test=test_mode&&std::string(test)=="pause";
-    if(test&&std::string(test)=="mods")test_mode=pause_test=true;
+    if(test&&(std::string(test)=="mods" || std::string(test)=="narrator"))test_mode=pause_test=true;
     if(const char* delay=getenv("BUZZ_PC_MENU_TEST_DELAY_MS"))test_delay_ms=strtoull(delay,nullptr,10);
 #ifdef __APPLE__
     const ps3_host_overlay_hooks hooks{nullptr,menu_ui_enabled?draw:nullptr,shutdown};

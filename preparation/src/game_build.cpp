@@ -154,11 +154,13 @@ void copyTree(const QString &source, const QString &destination, const Cancel &c
 }
 #ifdef Q_OS_WIN
 const QString exeName = "BuzzQuizWorldRecomp.exe";
+const QString narratorName = "BuzzNarrator.exe";
 QString powershell() {
     return qEnvironmentVariable("SystemRoot", "C:/Windows") + "/System32/WindowsPowerShell/v1.0/powershell.exe";
 }
 #else
 const QString exeName = "BuzzQuizWorldRecomp";
+const QString narratorName = "BuzzNarrator";
 #endif
 
 struct GameBinary {
@@ -305,7 +307,7 @@ void recoverGame(const QDir &game, const Cancel &cancel) {
     for (const auto &entry : record.array()) {
         const auto name = entry.toString();
         require(!name.contains('/') && !name.contains('\\') && name == archivePath(name) &&
-                    (name == exeName || name == "game-build.json" || name.endsWith(".dll", Qt::CaseInsensitive)),
+                    (name == exeName || name == narratorName || name == "game-build.json" || name.endsWith(".dll", Qt::CaseInsensitive)),
                 "Invalid filename in the game update recovery ledger.");
         const auto target = game.filePath(name), saved = backup.filePath(name);
         rejectLinks(game.absolutePath(), target);
@@ -321,13 +323,15 @@ void recoverGame(const QDir &game, const Cancel &cancel) {
             "Could not finish recovery of the installed game.");
 }
 
-void installBuild(const QDir &game, const GameBinary &binary, const Cancel &cancel) {
+void installBuild(const QDir &game, const QDir &tools, const GameBinary &binary, const Cancel &cancel) {
     QTemporaryDir update(game.filePath(".update-XXXXXX"));
     require(update.isValid(), "Cannot stage the game update.");
     const QDir stage(update.path()), build(QFileInfo(binary.executable).absolutePath());
     const QDir backup(stage.filePath("previous")), journal = recoveryDirectory(game);
     require(stage.mkdir("previous"), "Cannot stage the previous game build.");
     auto files = build.entryList({"*.dll"}, QDir::Files);
+    if (tools.exists(narratorName))
+        files << narratorName;
     files << exeName << "game-build.json";
     for (const auto &name : files) {
         const auto target = game.filePath(name);
@@ -335,7 +339,7 @@ void installBuild(const QDir &game, const GameBinary &binary, const Cancel &canc
         if (QFileInfo::exists(target))
             copyFile(target, backup.filePath(name), cancel);
         if (name != "game-build.json")
-            copyFile(build.filePath(name), stage.filePath(name), cancel);
+            copyFile((name == narratorName ? tools : build).filePath(name), stage.filePath(name), cancel);
     }
     require(fileHash(stage.filePath(exeName), cancel) == binary.manifest["exe_sha256"].toString(),
             "The staged game executable changed during the update.");
@@ -464,6 +468,8 @@ QJsonObject buildGame(const Inputs &inputs, const QString &project, const QStrin
     require(staging.isValid(), "Cannot stage the game installation.");
     const QDir output(staging.path()), runtime(output.filePath("runtime"));
     copyFile(exe, output.filePath(exeName), cancel);
+    if (tools.exists(narratorName))
+        copyFile(tools.filePath(narratorName), output.filePath(narratorName), cancel);
     require(fileHash(output.filePath(exeName), cancel) == hash, "The staged executable changed during publication.");
     for (const auto &dll : build.entryList({"*.dll"}, QDir::Files))
         copyFile(build.filePath(dll), output.filePath(dll), cancel);
@@ -617,7 +623,7 @@ bool rebuildGame(const QString &project, const QString &prefix, const QString &w
             const QJsonObject paths{{"eboot_elf", elf}, {"dev_flash", flash}, {"game_root", disc}};
             const QJsonObject profile{{"title_id", title}, {"elf_sha256", elfHash}, {"adapter_family", family}};
             const auto built = compileGame(sources, QDir(prefix), QDir(work.path()), worker, paths, profile, jobs, log, cancel);
-            installBuild(game, built, cancel);
+            installBuild(game, QDir(prefix), built, cancel);
             updated = true;
         } else if (newerInstalled && log) {
             log("The installed game is newer than this BuzzSetup source bundle.");

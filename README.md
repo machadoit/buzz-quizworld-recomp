@@ -102,6 +102,12 @@ Press **Esc** or **Start / Options** to pause the game and open PC settings. Use
 
 ![The in-game PC settings menu paused on the Display tab, showing display mode, window size, internal resolution and upscaling options](docs/screenshots/us-pc-display-settings.jpg)
 
+### Read custom questions aloud
+
+On desktop, open **Esc / Start → General → Question Narrator** and confirm the
+voice download for your game language. Narration starts off each session.
+See [supported questions and offline playback](docs/dynamic-narrator.md).
+
 ### Use your phone as a buzzer
 
 1. Connect the computer and phones to the same local network. The computer can use Ethernet if it shares the phones' network.
@@ -243,7 +249,7 @@ BuzzSetup shows its own version and the installed game build. Close the game and
 - **Keyboard or gamepad does nothing.** Click the game window and check the bindings in the PC settings. On the player screen, press a buzzer button to join.
 - **The phone page does not open.** Make sure the phones can reach the computer on the same network and allow the game through the firewall on your private network. [Phone connection help](docs/phone-buzzers.md).
 
-Local play is supported. PSN and MyBuzz are unavailable. Performance varies by hardware and scene, and original Buzz! receivers and larger multiplayer sessions still need more testing. The Android APK prepares the game on ARM64 devices with Android 10 or later. [Android setup and development guide](android/README.md).
+Local play is supported. PSN and MyBuzz are unavailable. Performance varies by hardware and scene, and original Buzz! receivers and larger multiplayer sessions still need more testing. The Android APK prepares the game on ARM64 devices with Android 10 or later. [Android setup guide](android/README.md) and [current limitations](android/README.md#current-android-limitations).
 
 If you run into a problem, include your OS, game region, BuzzSetup version and the steps to reproduce it. For setup failures, include the relevant lines from **Show activity log**. Remove personal paths before sharing. [Report an issue](https://github.com/mario910/buzz-quizworld-recomp/issues).
 

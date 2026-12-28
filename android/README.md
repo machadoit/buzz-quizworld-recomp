@@ -13,8 +13,21 @@ If the v0.3.31 APK failed to compile `frontend_policy.cpp` with an undeclared
 over the existing app and select **Build game**. The app can reuse your
 prepared disc. The desktop hotfix v0.3.31-1 shipped the original Android APK.
 
-The bundled Qt preparation libraries use 4 KB pages. Preparation on devices
-running with 16 KB pages has not been verified.
+## Current Android limitations
+
+- **Question narration.** The APK does not include Piper, the Question Narrator
+  switch or voice model downloads. Questions without a recorded voice remain
+  silent. This does not affect recorded game audio. See the
+  [desktop narration guide](../docs/dynamic-narrator.md).
+- **Devices.** The release targets ARM64, Vulkan and Android 10 or later.
+  The bundled Qt preparation libraries use 4 KB pages. Preparation on devices
+  with 16 KB pages has not been verified.
+- **Language.** Android controls, accessibility labels, driver status and
+  import errors are in English. The game uses the languages on your disc.
+- **Display and graphics.** The mobile menu omits desktop window controls
+  and texture folder selection.
+- **Multiplayer.** Play is local. PSN and MyBuzz are unavailable.
+  Original USB Buzz! receiver support is experimental.
 
 ## Development APKs
 
@@ -32,8 +45,6 @@ use the [mobile-cpu](profiles/mobile-cpu.properties) selection.
 The game-generation marker and completion adapter must match at build time.
 The staging helper checks the embedded executable identity before installation.
 The apps can coexist and keep separate saves.
-The Android controls, accessibility labels, driver status and import errors use
-English; this does not change the language of the supplied game content.
 
 For a pre-lifted development APK, prepare on Windows or Linux first, build
 the APK on Linux or WSL, then stage the local runtime over ADB. Development

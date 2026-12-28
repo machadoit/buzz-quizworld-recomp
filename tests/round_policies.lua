@@ -26,7 +26,12 @@ function GetRoundQuestionPlanScriptName() return "original" end
 local plans, asked, active, limit = {}, {}, ""
 function AddGamePlanRounds() end
 function SetNumberOfRoundIterations(n) limit = n end
+local narrated, reads = {}, 0
 function IncludeScript(path, flags, count)
+    if path == "@buzz/narrator" then return 1 end
+    if path:match("^@buzz/silent/") then return path == "@buzz/silent/6010400015" and 1 or 0 end
+    if path == "@buzz/narrate" then table.insert(narrated,flags) return end
+    if path == "@buzz/read" then reads = reads + 1 return end
     if path == "@buzz/trace" then return 0 end
     local action, key = path:match("^@buzz/(%a+)/?(.*)$")
     if action == "add" then plans[key] = {flags, count}
@@ -196,5 +201,41 @@ PrepareForAndStartGame()
 SetQuestionForCurrentIteration()
 assert(draws == 14)
 id = "6010300000"
+Text = {DEBUGGetQuestionText=function() return "Które miasto?" end}
+QuestionTabSupport = {
+    PrepareQuestionTabWithNamedText=function(name) return name end,
+    PresentQuestion=function(a,b) return b,a end,
+    WithdrawQuestion=function(duration) return duration end
+}
 for i = 4, 6 do step = i; SetQuestionForCurrentIteration() end
 assert(draws == 14)
+assert(narrated[#narrated]=="Które miasto?" and reads==0)
+local before = #narrated
+SetQuestionForCurrentIteration()
+assert(#narrated==before)
+assert(QuestionTabSupport.PrepareQuestionTabWithNamedText("BetItBettingPrompt")=="BetItBettingPrompt")
+assert(QuestionTabSupport.WithdrawQuestion(.2)==.2)
+assert(#narrated==before and reads==0)
+local a,b = QuestionTabSupport.PresentQuestion(2,3)
+assert(a==3 and b==2 and reads==1)
+assert(QuestionTabSupport.WithdrawQuestion(.5)==.5 and narrated[#narrated]=="")
+id = "6010400002"
+SetQuestionForCurrentIteration()
+assert(narrated[#narrated]=="")
+id = "6010400015"
+SetQuestionForCurrentIteration()
+assert(narrated[#narrated]=="Które miasto?")
+
+-- UCQ and Sofa questions must not be re-drawn, even with repeated speech IDs.
+local savedDraws = draws
+function AmDoingAnyKindOfUCQGame() return true end
+id = "INVALID_SPEECHID"
+Text.DEBUGGetQuestionText = function() return "MyBuzz?" end
+step = step + 1
+SetQuestionForCurrentIteration()
+assert(narrated[#narrated] == "MyBuzz?")
+AmDoingAnyKindOfUCQGame = nil
+function AmDoingSofaVsSofaGame() return true end
+id = "6010400002"
+for i=1,3 do step = step + 1; SetQuestionForCurrentIteration() end
+assert(draws == savedDraws and narrated[#narrated] == "")
