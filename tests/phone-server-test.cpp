@@ -1,4 +1,5 @@
 #include "../port/phone_server.h"
+#include "../port/phone_network.h"
 #include "../third_party/cpp-httplib/httplib.h"
 #include <atomic>
 #include <chrono>
@@ -11,7 +12,34 @@ std::string field(const std::string& json,const std::string& name) {
     auto start=json.find('"'+name+"\":\"");check(start!=std::string::npos);start+=name.size()+4;
     return json.substr(start,json.find('"',start)-start);
 }
+void check_interfaces(){
+    using namespace buzz_phone::network;
+    std::vector<Address> list;
+    for(const char* name:{"docker0","br-abbcdef01234","veth56","vEthernet (WSL)","vboxnet0","vmnet1"})
+        consider(list,"172.17.0.1",name,"",true,false,1);
+    consider(list,"192.168.56.1","Ethernet 5","VirtualBox Host-Only Ethernet Adapter",true,false,1);
+    check(list.empty());
+    order(list);
+    check(list.size()==1 && list.front().ip=="127.0.0.1");
+    list.clear();
+    consider(list,"10.0.0.1","WireGuard","",false,true,1);
+    consider(list,"169.254.2.1","en2","",true,false,3);
+    consider(list,"192.168.5.10","wlan0","",false,true,40);
+    consider(list,"172.17.1.12","Ethernet","",true,true,10);
+    consider(list,"172.17.1.12","tun0","",false,true,1);
+    order(list);
+    check(list.size()==4 && list.front().name=="Ethernet" && list[1].name=="wlan0");
+    list.clear();
+    consider(list,"10.0.0.2","utun2","",false,true,1);
+    consider(list,"192.168.43.1","ap0","",false,false,0);
+    order(list);
+    check(list.front().name=="ap0");
+    consider(list,"192.168.0.9","vEthernet (External)","Hyper-V Virtual Ethernet Adapter",true,true,3);
+    order(list);
+    check(list.front().name=="vEthernet (External)");
+}
 int main(int argc,char** argv){try {
+    check_interfaces();
     if(argc==2&&std::string(argv[1])=="--serve") {
         Server demo;std::string message;
         check(demo.start(18730,8,[](unsigned p,uint8_t held,uint8_t pressed,bool release){if(pressed||release)std::cout<<"INPUT P"<<p+1<<" held="<<unsigned(held)<<" pressed="<<unsigned(pressed)<<" release="<<release<<std::endl;},message));
@@ -34,6 +62,7 @@ int main(int argc,char** argv){try {
     Server competing;std::string conflict;
     check(!competing.start(port,4,[](unsigned,uint8_t,uint8_t,bool){},conflict)&&!conflict.empty());
     // Plain bookmarkable address: no pairing key in the URL.
+    check(status.urls.size()==status.interface_names.size());
     check(status.urls[0].find('#')==std::string::npos&&status.urls[0].back()=='/');
     httplib::Client client("127.0.0.1",int(port));client.set_connection_timeout(2);client.set_read_timeout(3);
     auto page=client.Get("/");check(page&&page->status==200&&page->body.find("Your phone. Your buzzer.")!=std::string::npos);
@@ -75,6 +104,30 @@ int main(int argc,char** argv){try {
     else if(rejected->status!=403)std::cerr<<"Origin response: "<<rejected->status<<' '<<rejected->body<<'\n';
     check(rejected&&rejected->status==403);
     check(post("/api/input",std::string(4096,'x'))->status==413);
+    menu_available=true;
+    const auto pause="control="+control+"&seq=3&held=0&pressed=0&menu=open";
+    check(post("/api/input",pause)->status==200&&server.take_menu_command()==MenuCommand::open);
+    check(post("/api/input",pause)->status==200&&server.take_menu_command()==MenuCommand::none);
+    check(post("/api/input","control=invalid&seq=4&held=0&pressed=0&menu=resume")->status==401&&server.take_menu_command()==MenuCommand::none);
+    menu_open=true;
+    auto unpause=post("/api/input","control="+control+"&seq=4&held=0&pressed=0&menu=resume");
+    check(unpause->status==200&&server.take_menu_command()==MenuCommand::resume);
+    check(unpause->body.find("\"menu\":true")!=std::string::npos);
+    auto second=post("/api/join","player=auto&name=Guest");
+    check(second->status==200);
+    auto guest=field(second->body,"control");
+    auto nav=[&](const std::string& token,int seq,const std::string& command){
+        check(post("/api/input","control="+token+"&seq="+std::to_string(seq)+"&held=0&pressed=0&menu="+command)->status==200);
+    };
+    nav(control,5,"down");nav(control,6,"accept");nav(guest,1,"unknown");
+    check(server.take_menu_command()==MenuCommand::none);
+    nav(guest,2,"right");nav(guest,2,"right");nav(guest,3,"accept");
+    check(server.take_menu_command()==MenuCommand::right);
+    check(server.take_menu_command()==MenuCommand::accept);
+    check(server.take_menu_command()==MenuCommand::none);
+    nav(guest,4,"back");menu_open=false;nav(guest,5,"down");
+    check(server.take_menu_command()==MenuCommand::none);
+    check(post("/api/leave","control="+guest)->status==200);
     server.set_locked(true);check(post("/api/join","player=0&name=Bob")->status==423);
     auto recovered=post("/api/join","resume="+resume+"&player=0");check(recovered->status==200);
     const auto current=field(recovered->body,"control");check(current!=control&&held==0);

@@ -8,7 +8,7 @@ namespace buzz_pc {
 bool operator==(const Preferences& a,const Preferences& b) {
     return a.volume_percent==b.volume_percent && a.fps_limit==b.fps_limit &&
         a.fullscreen==b.fullscreen && a.offline==b.offline && a.renderer==b.renderer &&
-        a.phone_buzzers==b.phone_buzzers && a.phone_port==b.phone_port &&
+        a.phone_buzzers==b.phone_buzzers && a.phone_startup_qr==b.phone_startup_qr && a.phone_port==b.phone_port &&
         a.window_width==b.window_width && a.window_height==b.window_height && a.render_scale==b.render_scale &&
         a.upscaler==b.upscaler && a.fsr_sharpness==b.fsr_sharpness && a.aspect_ratio==b.aspect_ratio &&
         a.texture_replace==b.texture_replace && a.texture_dump==b.texture_dump &&
@@ -52,7 +52,7 @@ std::string serialize(const Preferences& p) {
     s<<"# Buzz PC preferences v"<<(display?2:1)<<". Restart-only options are not live switches.\n"
       <<"version="<<(display?2:1)<<"\nvolume="<<p.volume_percent<<"\nfps_limit="<<p.fps_limit
       <<"\nfullscreen="<<p.fullscreen<<"\noffline="<<p.offline<<"\nrenderer="<<renderer
-      <<"\nphone_buzzers="<<p.phone_buzzers<<"\nphone_port="<<p.phone_port<<'\n';
+      <<"\nphone_buzzers="<<p.phone_buzzers<<"\nphone_startup_qr="<<p.phone_startup_qr<<"\nphone_port="<<p.phone_port<<'\n';
     if(display)s<<"window_width="<<p.window_width<<"\nwindow_height="<<p.window_height<<"\nrender_scale="<<p.render_scale
                 <<"\nupscale_filter="<<(p.upscaler==Upscaler::fsr1?"fsr1":"bilinear")<<"\nfsr_sharpness="<<p.fsr_sharpness
                 <<"\ntexture_replace="<<p.texture_replace<<"\ntexture_dump="<<p.texture_dump
@@ -88,6 +88,7 @@ bool parse(const std::string& text,Preferences& output,std::string& error) {
             (key=="texture_replace"?p.texture_replace:key=="texture_dump"?p.texture_dump:p.texture_auto_upscale)=value=="1";
         }
         else if(key=="renderer") {if(value=="auto")p.renderer=Renderer::automatic;else if(value=="d3d12")p.renderer=Renderer::d3d12;else if(value=="vulkan")p.renderer=Renderer::vulkan;else return fail();}
+        else if(key=="phone_startup_qr") {if(value!="0"&&value!="1")return fail();p.phone_startup_qr=value=="1";}
         else if(key=="phone_buzzers") {if(value!="0"&&value!="1")return fail();p.phone_buzzers=value=="1";}
         else if(key=="studio_profile") {
             using P=buzz::StudioProfile;
@@ -145,7 +146,7 @@ Change State::apply(const Preferences& p) {
     if(requested_!=p)++revision_;
     requested_=p;
     active_.volume_percent=p.volume_percent;active_.fps_limit=p.fps_limit;active_.fullscreen=p.fullscreen;
-    active_.phone_buzzers=p.phone_buzzers;active_.phone_port=p.phone_port;
+    active_.phone_startup_qr=p.phone_startup_qr;active_.phone_buzzers=p.phone_buzzers;active_.phone_port=p.phone_port;
     active_.window_width=p.window_width;active_.window_height=p.window_height;
     active_.upscaler=p.upscaler;active_.fsr_sharpness=p.fsr_sharpness;
     active_.studio_profile=p.studio_profile;

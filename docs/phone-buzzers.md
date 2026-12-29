@@ -1,8 +1,49 @@
 # Phone buzzers over local Wi-Fi
 
+Each phone uses the first supported language in its browser preferences when
+the page opens. The 23 interface locales include separate Portuguese and
+Brazilian Portuguese translations. English is the fallback.
+
+Tap the globe in the header to change languages before or during a game.
+The change is immediate and keeps your player slot. The browser remembers
+your choice for this address and port if local storage is available, even
+after you leave the game. Choose **Automatic** to follow browser preferences
+again. The game language and other phones are unaffected.
+Translations are served locally with the controller script.
+
+After joining a player slot, the active phone with the lowest player
+number can tap **Ⅱ Menu** to open the local PC menu and **▶ Resume**
+to close it. This works like Esc. It does not pause remote clients or
+stop online timers. Phones waiting for a slot cannot control the menu.
+
+While the menu is open, that phone displays a directional pad instead of
+the answer buttons. Watch the selection on the game screen. Use left and
+right to switch tabs, then OK to enter a tab. Use up and down to select
+a row, left and right to adjust a value, and OK to activate a button.
+Select **Save settings** to keep changes. **Back** returns to the previous
+level. **Resume** brings back the five answer buttons.
+
+The phone cannot activate mod actions or confirm quitting
+or restarting the game. Changing the phone server port or disabling phone
+buzzers disconnects the controller. Use a trusted network.
+
 The game hosts an HTTP controller page. Players open its local address (QR code or a bookmark), get ready, join on
 the game's player screen and use five large buttons in their phone browser. No account, external
 server, browser installation, Python or PWA is involved.
+
+## Startup QR screen
+
+With hosting on, **Phones → Show QR at startup** defaults to on. The
+setting is remembered immediately for future launches. Turn it off to skip
+the card while leaving phone controls enabled. The card is skipped when
+there is no usable LAN address. The QR in the Phones tab remains available.
+
+Scan the code, enter your name and get ready. Press the red buzzer to
+continue. A phone confirming here gets a controller slot early so it can
+operate the language selector and menus. Press again on the player screen
+to enter the game. A local controller can dismiss the card too. Holding
+the button does not confirm the next prompt. Other phones can stay ready
+until player selection.
 
 ## Start playing
 
@@ -13,9 +54,14 @@ server, browser installation, Python or PWA is involved.
    On Windows and Linux, open **Escape / START → Phone buzzers** and enable **Host phone buzzers**.
    `phone_buzzers=1` in `pc-settings.ini` enables hosting at startup. Hosting is off by default; the default port is **8073**. The switch
    is remembered at once: hosting that was on starts again with the next launch.
-3. On macOS, use the address shown in **Phone Buzzers**. On Windows and Linux, select
-   the PC's LAN address above the QR code. VPNs and virtual adapters may have additional
-   addresses. `127.0.0.1` works only on the PC itself.
+3. The QR code defaults to a likely LAN address. Windows and desktop Linux
+   prefer Ethernet or Wi-Fi interfaces with a default route and use route
+   metrics to break ties. Other platforms use interface names and address types.
+   Common internal container and VM interfaces are skipped. VPN addresses have
+   lower priority. The game checks for changes about every five seconds.
+   If your phone uses another network, select its interface above the QR code.
+   The selection lasts while the address remains available. A loopback-only
+   host cannot show a usable QR code. On macOS you can also use **Phone Buzzers**.
 4. If Windows Firewall prompts, allow this game's port on your private network.
    On Linux, open the port in your firewall if one is enabled (for example
    `sudo firewall-cmd --add-port=8073/tcp` or `sudo ufw allow 8073/tcp`); SteamOS
@@ -70,14 +116,14 @@ PC settings still suppress phone gameplay input while the menu is open.
 - Anyone who can reach the address on the network can join. **Joining: Locked**
   prevents new players while existing players can resume.
 - Select a named player in PC settings to remove that phone and free its slot.
-- **Leave player slot** on the phone frees it. A disconnected phone's slot stays
+- **Leave** on the phone frees it. A disconnected phone's slot stays
   reserved until it leaves, the host removes it, hosting ends or a player
   screen closes without that player joining. When a player screen opens,
   places of phones that are not connected (for example kept from an earlier
   run) are released too, so new players fill places in order. A released phone
   goes back to waiting and can join on the next player screen.
 - A player the game has joined but no device holds any more (a phone that
-  tapped **Leave player slot** or lost its session) is taken over by the next
+  tapped **Leave** or lost its session) is taken over by the next
   phone, pad or keyboard set that presses a button, also in the middle of a
   game. A phone that left can therefore get its place back by getting ready
   and pressing again.

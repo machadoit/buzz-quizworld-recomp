@@ -66,8 +66,8 @@ void save_phone_hosting(const buzz_pc::Preferences& p,const buzz_pc::Preferences
         buzz_pc::Preferences parsed=fallback;
         if(in.is_open()&&buzz_pc::parse_with_display_fallback(text,parsed,error,display_reset))saved=parsed;
     }
-    if(saved.phone_buzzers==p.phone_buzzers&&saved.phone_port==p.phone_port)return;
-    saved.phone_buzzers=p.phone_buzzers;saved.phone_port=p.phone_port;
+    if(saved.phone_buzzers==p.phone_buzzers&&saved.phone_startup_qr==p.phone_startup_qr&&saved.phone_port==p.phone_port)return;
+    saved.phone_startup_qr=p.phone_startup_qr;saved.phone_buzzers=p.phone_buzzers;saved.phone_port=p.phone_port;
     atomic_save(saved);
     fprintf(stderr,"[phone] hosting %s is remembered for the next start\n",p.phone_buzzers?"on":"off");
 }
@@ -197,7 +197,7 @@ buzz_pc::Change buzz_pc_apply_preferences(const buzz_pc::Preferences& p,bool per
             return {false,0,0,error};
         }
         if(persist)atomic_save(p);
-        else if(p.phone_buzzers!=previous.phone_buzzers||p.phone_port!=previous.phone_port) {
+        else if(p.phone_buzzers!=previous.phone_buzzers||p.phone_startup_qr!=previous.phone_startup_qr||p.phone_port!=previous.phone_port) {
             try {save_phone_hosting(p,started_with);}
             catch(const std::exception& e){fprintf(stderr,"[phone] could not remember hosting: %s\n",e.what());}
         }

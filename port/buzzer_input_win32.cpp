@@ -177,6 +177,7 @@ int unjoined_last=-1;uint64_t unjoined_last_at=0;
 // Where an unjoined device's buttons go: P1 for menus outside the join screen,
 // unless another device or phone already holds P1; nowhere while joining.
 int unjoined_target(int device,bool pressed,bool open,uint64_t now){
+    if(buzz_input::startup_card.visible)return 0; // a restored phone must not block a local confirmation
     if(open||(holders()&1))return -1;
     if(pressed&&blinking(now)){unjoined_last=device;unjoined_last_at=now;}
     return 0;
@@ -646,7 +647,7 @@ bool reserve_phone_slot(unsigned player,bool restoring,uint64_t now){
     if(player>=config.players)return false;
     const auto bit=1u<<player;
     if(holders()&bit)return false;
-    if(!restoring&&(!may_claim(now)||(phone_occupied(now)&bit)))return false;
+    if(!restoring&&!buzz_input::startup_card.visible&&(!may_claim(now)||(phone_occupied(now)&bit)))return false;
     phone_slot_mask|=bit;
     return true;
 }
@@ -677,5 +678,5 @@ void buzz_input_lights(unsigned receiver,uint8_t handsets){
     if(release&&notify)notify(release,restored_only);
 }
 // Phones may join on the player screen, or to take over an orphaned player.
-bool buzz_input_join_open(){std::lock_guard lock(input_mutex);return may_claim(ticks());}
+bool buzz_input_join_open(){std::lock_guard lock(input_mutex);return buzz_input::startup_card.visible||may_claim(ticks());}
 void buzz_input_set_phone_release(void (*release)(uint32_t,bool)){std::lock_guard lock(input_mutex);phone_release=release;}

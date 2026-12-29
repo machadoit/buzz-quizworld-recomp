@@ -1,5 +1,5 @@
-R"BUZZ('use strict';
-(() => {
+R"BUZZ((() => {
+  'use strict';
   const $ = id => document.getElementById(id);
   const store = {get(k) {try {return localStorage.getItem(k);} catch {return null;}}, set(k,v) {try {localStorage.setItem(k,v);} catch {}}, remove(k) {try {localStorage.removeItem(k);} catch {}}};
   const key = 'buzz-phone-v1';
@@ -11,26 +11,113 @@ R"BUZZ('use strict';
   let busy = false, healthy = false, failedAt = 0, stopped = false, lobbyBusy = false, joining = false;
   // Ready but not yet a player: any number of phones can wait here. The first
   // button press takes the next free player place (first come, first served).
-  let waiting = false;
+  let waiting = false, startup = false;
+  const menuActions = [];
+  const arrows = ['up', 'down', 'left', 'right'];
+  let menuOpen = false;
+  function browserLocale(browser) {
+    for (const tag of [...(browser.languages || []), browser.language]) {
+      if (!tag) continue;
+      const parts = tag.toLowerCase().replace(/_/g, '-').split('-');
+      const code = parts[0];
+      if (code === 'pt' && (parts[1] === 'br' || (parts[1] === 'latn' && parts[2] === 'br'))) return 'pt-BR';
+      if (code === 'nb' || code === 'nn') return 'no';
+      if (Object.prototype.hasOwnProperty.call(phoneLocales, code)) return code;
+    }
+    return 'en';
+  }
+  // The language outlives a player reservation, including after Leave.
+  const languageKey = 'buzz-phone-language';
+  const picker = $('language');
+  const preferred = store.get(languageKey);
+  let t, connectionKey = 'connecting', messageKey = '', ping = null;
+  for (const [code, row] of Object.entries(phoneLocales)) {
+    const option = document.createElement('option');
+    option.lang = option.value = code;
+    option.textContent = row.nativeName;
+    picker.appendChild(option);
+  }
+  picker.value = Object.prototype.hasOwnProperty.call(phoneLocales, preferred) ? preferred : '';
+
+  function renderConnection() {
+    $('connection').textContent = t[connectionKey].replace('{n}', session ? session.player + 1 : '');
+  }
+  function message(key) {
+    messageKey = key;
+    $('message').textContent = key ? t[key] : '';
+  }
+  function renderController() {
+    const remote = !!session && menuOpen && !$('pause').hidden;
+    $('remote').hidden = !remote;
+    $('buttons').hidden = $('answer-hint').hidden = remote;
+    $('pause').textContent = menuOpen ? '▶ ' + t.resume : 'Ⅱ ' + t.menu;
+    $('latency').textContent = waiting ? t.waiting : ping === null ? t.connecting : t.ping + ' ' + ping + ' ms';
+  }
+  function applyLanguage() {
+    const detected = browserLocale(navigator);
+    const lang = picker.value || detected;
+    t = phoneLocales[lang];
+    document.documentElement.lang = lang;
+    document.title = 'Buzz! · ' + t.tag;
+    for (const id of arrows) $(id).setAttribute('aria-label', t[id]);
+    picker.setAttribute('aria-label', t.language);
+    $('automatic').textContent = t.automatic + ' · ' + phoneLocales[detected].nativeName;
+    $('locale-name').textContent = t.nativeName;
+    for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
+    $('name').placeholder = t.name;
+    renderConnection();
+    renderController();
+    message(messageKey);
+  }
+  picker.addEventListener('change', () => {
+    if (picker.value) store.set(languageKey, picker.value);
+    else store.remove(languageKey);
+    applyLanguage();
+  });
+  window.addEventListener('languagechange', applyLanguage);
+  applyLanguage();
+
+  function joinError(status) {
+    switch (status) {
+      case 400: return 'invalid';
+      case 401: return 'released';
+      case 409: return 'full';
+      case 423: return 'locked';
+      case 425: return 'wait';
+      default: return 'failed';
+    }
+  }
+  $('pause').addEventListener('click', () => {
+    if (!session || !healthy || $('pause').hidden) return;
+    clearHeld();
+    menuActions.push(menuOpen ? 'resume' : 'open');
+    send();
+  });
+  const controls = [...arrows, 'accept', 'back'];
+  for (const id of controls) $(id).addEventListener('click', () => {
+    if (!session || !healthy || $('remote').hidden || menuActions.length >= 8) return;
+    menuActions.push(id);
+    send();
+  });
   let attempt = '';
   const pointers = new Map(), buttons = [...document.querySelectorAll('.buzzer')];
-  function connection(text, state) {$('connection').textContent = text; $('connection').className = state || '';}
+  function connection(key, state) {connectionKey = key; renderConnection(); $('connection').className = state || '';}
   function remember(value) {saved = value; if(value) store.set(key, JSON.stringify(value)); else store.remove(key);}
   async function api(path, data, timeout = 1600) {
     const abort = new AbortController(), timer = setTimeout(() => abort.abort(), timeout);
     try {
       const response = await fetch('/api/' + path, {method:'POST', headers:{'X-Buzz-Controller':'1'}, body:new URLSearchParams(data), cache:'no-store', signal:abort.signal});
       const result = await response.json();
-      if (!response.ok) {const e = new Error(result.error || 'Request failed'); e.status = response.status; throw e;}
+      if (!response.ok) {const e = new Error(t.failed); e.status = response.status; throw e;}
       return result;
     } finally {clearTimeout(timer);}
   }
-  function showButtons(active) {healthy = active; $('buttons').classList.toggle('inactive', !active); buttons.forEach(b => b.disabled = !active);}
+  function showButtons(active) {healthy = active; controls.forEach(id => $(id).disabled = !active); $('buttons').classList.toggle('inactive', !active); buttons.forEach(b => b.disabled = !active);}
   function renderHeld() {buttons.forEach(b => b.classList.toggle('pressed', !!(held & Number(b.dataset.bit))));}
-  function clearHeld() {held = 0; pending = 0; pointers.clear(); renderHeld();}
+  function clearHeld() {menuActions.length = 0; held = 0; pending = 0; pointers.clear(); renderHeld();}
   function endSession(text) {
-    clearHeld(); session = null; stopped = true; showButtons(false);
-    connection(text, 'offline'); $('message').textContent = 'Your place can be restored if the host has not removed it.';
+    clearHeld(); $('pause').hidden = true; session = null; stopped = true; showButtons(false);
+    renderController(); connection(text, 'offline'); message('restore');
     $('retry').hidden = false;
   }
   async function send() {
@@ -42,47 +129,57 @@ R"BUZZ('use strict';
     pending = 0;
     const start = performance.now();
     try {
-      await api('input', {control:current.control,seq:sequence,held:state,pressed}, 1000);
+      const menu = menuActions.shift();
+      const result = await api('input', {control:current.control,seq:sequence,held:state,pressed,...(menu ? {menu} : {})}, 1000);
       if (session !== current) return;
+      // A host handoff alone must preserve touches and pending answer edges.
+      if (menuOpen !== !!result.menu || (menuOpen && $('pause').hidden !== !result.host)) clearHeld();
+      else if (!result.host) menuActions.length = 0;
+      menuOpen = !!result.menu;
+      $('pause').hidden = !result.host;
       failedAt = 0;
-      connection('Connected · Player ' + (current.player + 1), 'online');
-      $('latency').textContent = Math.round(performance.now() - start) + ' ms round trip';
+      connection('connected', 'online');
+      ping = Math.round(performance.now() - start);
+      renderController();
       if (!document.hidden) showButtons(true);
     } catch(e) {
       if (session !== current) return;
       clearHeld(); showButtons(false);
-      if (e.status === 401 || e.status === 409) {endSession('Session ended or opened in another tab'); return;}
+      if (e.status === 401 || e.status === 409) {endSession('ended'); return;}
       // Never retry an unacknowledged press: its delivery is uncertain. The next
       // packet sends a neutral state; old sequence numbers cannot replay answers.
-      connection('Reconnecting… Keep this page open.', 'offline');
+      connection('reconnecting', 'offline');
       if (!failedAt) failedAt = Date.now();
-      if (Date.now() - failedAt > 10000) endSession('Cannot reach the game');
+      if (Date.now() - failedAt > 10000) endSession('offline');
     } finally {
       busy = false;
-      if (session && !stopped && (held !== state || pending)) queueMicrotask(send);
+      if (session && !stopped && (held !== state || pending || menuActions.length)) queueMicrotask(send);
     }
   }
   async function lobby() {
-    if (session || waiting || lobbyBusy || joining) return;
+    if (session || (waiting && !startup) || lobbyBusy || joining) return;
     lobbyBusy = true;
     try {
       const data = await api('lobby', {});
-      if (session || waiting || joining) return;
+      if (session || joining) return;
+      startup = !!data.startup;
+      if (waiting) {readyStatus(); return;}
       // No player picking: the first press after getting ready takes a free place.
       const full = data.players.every(p => p.reserved);
-      connection(data.locked ? 'The host has locked joining' : full ? 'All players are in · You can still get ready and wait' : 'Game found · Enter your name and get ready', data.locked ? '' : 'online');
+      connection(data.locked ? 'locked' : full ? 'full' : 'found', data.locked ? '' : 'online');
       $('join').disabled = data.locked;
-    } catch(e) {connection('Cannot reach the game. Check that it is running with phone buzzers on, and the Wi-Fi.', 'offline'); $('join').disabled = true;}
+    } catch(e) {connection('offline', 'offline'); $('join').disabled = true;}
     finally {lobbyBusy = false;}
   }
   async function releaseClaim(body) {
     try {await api('leave', body);}
-    catch(e) {if (e.status !== 401) $('message').textContent = 'Could not confirm cancellation. Ask the host to check your slot.';}
+    catch(e) {if (e.status !== 401) message('cancelError');}
   }
   // claim: called by the first button press while waiting. That press (and a
   // still-held button) is delivered once the player place is granted.
   async function join(resume, claim) {
-    if(joining) return; joining = true; $('join').disabled = true; $('retry').hidden = true; $('message').textContent = '';
+    if (claim && startup && !(pending & 1)) {clearHeld(); return;}
+    if(joining) return; joining = true; $('join').disabled = true; $('retry').hidden = true; message('');
     const name = $('name').value.trim();
     let request = '';
     try {
@@ -103,10 +200,11 @@ R"BUZZ('use strict';
       if (!claim) clearHeld();
       seq = 0; failedAt = 0; stopped = false; waiting = false; session = data;
       remember({resume:data.resume, name:data.name});
+      message('');
       $('identity').textContent = 'P' + (data.player + 1) + ' · ' + data.name;
       $('lobby').hidden = true; $('controller').hidden = false;
       document.body.classList.add('playing');
-      connection('Connecting your buzzer…'); if (!claim) showButtons(false); send();
+      connection('connecting'); if (!claim) showButtons(false); send();
     } catch(e) {
       if (claim) {
         if (request !== attempt) {
@@ -114,29 +212,36 @@ R"BUZZ('use strict';
           return;
         }
         clearHeld();
-        $('message').textContent = e.status === 409 ? 'All players are already in. Wait until someone leaves, then press again.' : e.message;
+        if (e.status === 425 && startup) {startup = false; readyStatus();}
+        message(joinError(e.status));
         return;
       }
-      $('message').textContent = e.message;
+      message(joinError(e.status));
       if (e.status === 401) {
         getReady();
-        $('message').textContent = 'Your player place was released. Press a button when a place is available.';
+        message('released');
       }
       else if (resume) {$('retry').hidden = false;}
     } finally {joining = false; if(!session && !waiting) lobby();}
   }
   function readyStatus() {
-    connection('Ready · Press any button on the game\'s player screen to join', 'online');
+    connection(startup ? 'startup' : 'ready', 'online');
     showButtons(!document.hidden);
   }
   function getReady() {
     const name = $('name').value.trim();
-    waiting = true; session = null; stopped = false; clearHeld(); remember({name,attempt});
+    $('pause').hidden = true; waiting = true; session = null; stopped = false; clearHeld(); remember({name,attempt});
     $('identity').textContent = name;
-    $('lobby').hidden = true; $('controller').hidden = false; document.body.classList.add('playing'); $('message').textContent = '';
-    $('latency').textContent = 'Not a player yet'; readyStatus();
+    $('lobby').hidden = true; $('controller').hidden = false; document.body.classList.add('playing'); message('');
+    ping = null; menuOpen = false; renderController(); readyStatus();
   }
-  $('join-form').addEventListener('submit', e => {e.preventDefault(); getReady();});
+  $('join-form').addEventListener('submit', e => {e.preventDefault();
+    if (!$('name').value.trim()) {
+      message('invalid');
+      $('name').focus();
+      return;
+    }
+    getReady();});
   $('retry').addEventListener('click', () => {session = null; if(saved && saved.resume) join(saved.resume); else {$('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); stopped = false; lobby();}});
   function pointerEnd(e) {
     if (!pointers.has(e.pointerId)) return;
@@ -144,7 +249,7 @@ R"BUZZ('use strict';
   }
   buttons.forEach(b => {
     b.addEventListener('pointerdown', e => {
-      e.preventDefault(); if (!healthy || (!session && !waiting) || stopped || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault(); if (!$('remote').hidden || !healthy || (!session && !waiting) || stopped || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const bit = Number(b.dataset.bit); pointers.set(e.pointerId, bit); b.setPointerCapture(e.pointerId);
       pending |= bit & ~held; held |= bit; renderHeld();
       if(navigator.vibrate) navigator.vibrate(15);
@@ -153,14 +258,14 @@ R"BUZZ('use strict';
     b.addEventListener('pointerup', pointerEnd); b.addEventListener('pointercancel', pointerEnd); b.addEventListener('lostpointercapture', pointerEnd);
     b.addEventListener('contextmenu', e => e.preventDefault());
     // Keyboard and assistive-technology activation produces an isolated tap.
-    b.addEventListener('click', e => {if (e.detail === 0 && healthy) {pending |= Number(b.dataset.bit); if (waiting && !session) join('', true); else send();}});
+    b.addEventListener('click', e => {if (e.detail === 0 && healthy && $('remote').hidden) {pending |= Number(b.dataset.bit); if (waiting && !session) join('', true); else send();}});
   });
   function suspend() {clearHeld(); showButtons(false); send();}
-  document.addEventListener('visibilitychange', () => {suspend(); if (!document.hidden && session && !stopped) {connection('Reconnecting…'); send();} else if (!document.hidden && waiting) showButtons(true);});
+  document.addEventListener('visibilitychange', () => {suspend(); if (!document.hidden && session && !stopped) {connection('reconnecting'); send();} else if (!document.hidden && waiting) showButtons(true);});
   window.addEventListener('blur', suspend);
   window.addEventListener('focus', () => {if(session && !stopped) send(); else if (waiting) showButtons(true);});
   window.addEventListener('pagehide', suspend);
-  window.addEventListener('offline', () => {suspend(); connection('Offline · Reconnect to the PC’s Wi-Fi', 'offline');});
+  window.addEventListener('offline', () => {suspend(); connection('offline', 'offline');});
   window.addEventListener('online', () => {if(session && !stopped) send(); else if(waiting) readyStatus(); else lobby();});
   $('leave').addEventListener('click', async () => {
     if(!session) {
@@ -168,19 +273,19 @@ R"BUZZ('use strict';
         const cancelled = attempt;
         attempt = ''; waiting = false; clearHeld(); showButtons(false);
         remember({name:$('name').value.trim()});
-        $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); $('message').textContent = '';
+        $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); message('');
         if (cancelled && !joining) await releaseClaim({attempt:cancelled});
         lobby();
       }
       return;
     }
     suspend(); const current = session;
-    try {await api('leave', {control:current.control});} catch(e) {if(e.status !== 401) {$('message').textContent = 'Could not leave. Reconnect or ask the host to release your slot.'; return;}}
-    session = null; remember({name:current.name}); stopped = false; $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); $('message').textContent = ''; lobby();
+    try {await api('leave', {control:current.control});} catch(e) {if(e.status !== 401) {message('leaveError'); return;}}
+    session = null; remember({name:current.name}); stopped = false; $('controller').hidden = true; $('lobby').hidden = false; document.body.classList.remove('playing'); message(''); lobby();
   });
   $('screen').addEventListener('click', async () => {
     try {if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen();}
-    catch {$('message').textContent = 'Full screen is unavailable in this browser. You can keep playing here.';}
+    catch {message('screenError');}
   });
   setInterval(() => {if (session && !document.hidden) send();},200);
   setInterval(lobby,2500);

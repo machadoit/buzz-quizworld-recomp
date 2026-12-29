@@ -1,4 +1,4 @@
-#include "../port/mod_strings.h"
+#include "../port/settings_strings.h"
 #include "../port/pc_settings.h"
 #include "../port/buzzer_input.h"
 #include "../port/pc_menu_model.h"
@@ -11,14 +11,27 @@
 using namespace buzz_pc;
 void check(bool value){if(!value)throw std::runtime_error("PC settings regression");}
 int main() {
+    buzz_input::StartupCard card;
+    card.visible=true;
+    check(card.filter(buzz_input::bits(1,8))==0&&card.visible);
+    check(card.filter(buzz_input::bits(7,1))==0&&!card.visible);
+    check(card.filter(buzz_input::bits(7,1))==0);
+    check(card.filter(0)==0&&card.filter(1)==1);
     using buzz_mod_ui::strings;
     static_assert(std::size(buzz_mod_ui::catalog) == 23);
     for (const auto& entry : buzz_mod_ui::catalog) {
+        const auto& menuText=buzz_settings_ui::get(entry.code);
+        check(std::string_view(menuText.code)==entry.code);
+        check(*menuText.dump && *menuText.startupQR && *menuText.phoneContinue && *menuText.volume);
+        for(auto label:entry.footer())check(label && *label);
         check(&strings(entry.code) == &entry);
         for (auto label : entry.tabs()) check(label && *label);
         check(entry.language && *entry.language);
         check(std::string_view(entry.confirm).find("%1") != std::string_view::npos);
     }
+    check(std::string_view(buzz_settings_ui::get("pl").startupQR)=="Kod QR przy starcie");
+    check(std::string_view(buzz_settings_ui::get("ja").settings)=="設定");
+    check(std::string_view(buzz_settings_ui::get("fi").restart)=="Tallenna ja käynnistä uudelleen");
     check(&strings("pt_BR.UTF-8") == &strings("pt-BR"));
     check(&strings("pt-BR") != &strings("pt"));
     check(&strings("nb-NO") == &strings("no"));
@@ -134,7 +147,7 @@ int main() {
         menu.show(MenuPage::quit_confirm);check(menu.rows()==3&&menu.selection()==0);
         menu.navigate(MenuAction::back);check(menu.tab()==MenuTab::controllers&&menu.root());
         menu.navigate(MenuAction::back);check(menu.tabs_focused());menu.navigate(MenuAction::back);check(!menu.open());
-        menu.show(MenuPage::phones);check(menu.rows()==8);menu.show(MenuPage::phone_seats);check(menu.rows()==9);
+        menu.show(MenuPage::phones);check(menu.rows()==9);menu.show(MenuPage::phone_seats);check(menu.rows()==9);
         menu.select(99);check(menu.selection()==8);menu.back();check(menu.tab()==MenuTab::phones&&menu.page()==MenuPage::phones);
         check(buzzer_menu_action(1)==MenuAction::accept&&buzzer_menu_action(2)==MenuAction::left&&
               buzzer_menu_action(4)==MenuAction::right&&buzzer_menu_action(8)==MenuAction::down&&buzzer_menu_action(16)==MenuAction::up);
@@ -228,10 +241,10 @@ int main() {
             check(parse_with_display_fallback("version=2\nvolume=9\ntexture_dump=yes",decoded,error,reset)&&reset&&
                   decoded.volume_percent==9&&!decoded.texture_dump);
         }
-        p.volume_percent=42;p.fullscreen=true;p.fps_limit=0;p.offline=false;p.renderer=Renderer::vulkan;p.phone_buzzers=true;p.phone_port=65535;
+        p.volume_percent=42;p.fullscreen=true;p.fps_limit=0;p.offline=false;p.renderer=Renderer::vulkan;check(p.phone_startup_qr);p.phone_startup_qr=false;p.phone_buzzers=true;p.phone_port=65535;
         check(parse(serialize(p),decoded,error)&&decoded==p);
         const auto previous=decoded;
-        for(const char* bad:{"version=0","version=1\nvolume=101","version=1\nvolume=-1","version=1\nfps_limit=61","version=1\nvolume=2\nvolume=3","version=1\nunknown=1","version=1\nrenderer=unimplemented","version=1\noffline=true","version=1\nphone_buzzers=yes","version=1\nphone_port=80","version=1\nphone_port=65536","volume=10",
+        for(const char* bad:{"version=0","version=1\nvolume=101","version=1\nvolume=-1","version=1\nfps_limit=61","version=1\nvolume=2\nvolume=3","version=1\nunknown=1","version=1\nrenderer=unimplemented","version=1\noffline=true","version=1\nphone_startup_qr=no","version=1\nphone_buzzers=yes","version=1\nphone_port=80","version=1\nphone_port=65536","volume=10",
             "version=3","version=1\nwindow_width=1920\nwindow_height=1080","version=2\nwindow_width=1920","version=2\nwindow_width=100\nwindow_height=100",
             "version=2\nwindow_width=99999\nwindow_height=1080","version=2\nrender_scale=50","version=2\nrender_scale=301","version=2\nrender_scale=1.5",
             "version=2\nupscale_filter=dlss","version=2\nfsr_sharpness=101","version=1\nupscale_filter=fsr1",
@@ -244,7 +257,7 @@ int main() {
         State state;auto result=state.apply(p);
         check(result.accepted&&result.restart==(network_restart|renderer_restart));
         check(state.active().volume_percent==42&&state.active().fullscreen&&state.active().fps_limit==0);
-        check(state.active().phone_buzzers&&state.active().phone_port==65535);
+        check(!state.active().phone_startup_qr&&state.active().phone_buzzers&&state.active().phone_port==65535);
         check(state.active().offline&&state.active().renderer==Renderer::automatic);
         check(state.requested()==p);
         const auto revision=result.revision;check(state.apply(p).revision==revision);

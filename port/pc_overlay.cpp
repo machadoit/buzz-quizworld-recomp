@@ -2,6 +2,7 @@
 #include "pc_system_font.h"
 #include "pc_overlay.h"
 #include "pc_menu_model.h"
+#include "settings_strings.h"
 #include "studio_graphics.h"
 #include "pc_runtime.h"
 #include "pc_performance.h"
@@ -192,7 +193,8 @@ unsigned test_stage=0;
 uint64_t first_frame=0;
 int binding_target=0, binding_button=-1;
 bool binding_pad_neutral=false;
-constexpr const char* binding_colors[]={"RED","YELLOW","GREEN","ORANGE","BLUE"};
+const auto& strings(){return buzz_settings_ui::get(buzz_pc::modStrings().code);}
+std::string note(const char* label){return std::string(label)+"    ";}
 
 // Binding targets: 0 is the one layout all gamepads share, then keyboard sets 1..players.
 bool binding_pad(){return binding_target==0;}
@@ -214,6 +216,7 @@ std::atomic<bool> mac_menu_visible{false};
 
 void capture(){
     buzz_input_capture(menu.open());
+    buzz_phone::menu_open=menu.open();
 #ifdef __APPLE__
     mac_menu_visible.store(menu.open(), std::memory_order_relaxed);
 #endif
@@ -227,11 +230,11 @@ void refresh_android(bool force) {
 }
 std::string gpu_label(const std::string& id) {
     for(const auto& driver:gpu_drivers.installed)if(driver.id==id)return driver.label;
-    return id.empty()?"System driver":"Unknown driver";
+    return id.empty()?"Android":strings().unavailable;
 }
 #endif
 // Where a restart-only change is applied: Android has no desktop to relaunch from.
-const char* restart_hint(){return " Restart it from QUIT / RESTART... > SAVE AND RESTART.";}
+std::string restart_hint(){return buzz_pc::modStrings().restart;}
 void release_resources() {
 #ifdef __APPLE__
     if(platform_initialized)buzz_mac_overlay_shutdown();
@@ -284,7 +287,7 @@ void navigate(buzz_pc::MenuAction action) {
     if(binding_button>=0) {
         if(action==buzz_pc::MenuAction::back||action==buzz_pc::MenuAction::toggle) {
             binding_button=-1;
-            status="Binding cancelled.";
+            status=strings().cancel;
         }
         return;
     }
@@ -303,17 +306,14 @@ void navigate(buzz_pc::MenuAction action) {
 void apply_live() {
     auto change=buzz_pc_apply_preferences(preferences,false);
     if(!change.accepted)status=change.error;
-    else if(change.restart&buzz_pc::aspect_restart)status=std::string("Aspect ratio changes take effect after restarting the game.")+restart_hint();
-    else if(change.restart&buzz_pc::resolution_restart)status=std::string("Internal resolution changes take effect after restarting the game.")+restart_hint();
-    else if(change.restart&buzz_pc::texture_restart)status=std::string("Texture pack changes take effect after restarting the game.")+restart_hint();
-    else if(change.restart)status=std::string("Online/renderer changes take effect after restarting the game.")+restart_hint();
-    else status="Applied. Choose Save settings to keep changes after restart.";
+    else if(change.restart)status=restart_hint();
+    else status=note(strings().applied)+buzz_pc::modStrings().save;
 }
 bool apply_input() {
-    if(input.players!=buzz_input_players()) {status="Changing the number of buzzers takes effect after restarting.";return true;}
+    if(input.players!=buzz_input_players()) {status=restart_hint();return true;}
     std::string text,error;
     if(!buzz_input_format_config(input,text,error)||!buzz_input_reconfigure(text,error)){status=error;return false;}
-    else status="Controller mapping applied. Choose Save to keep it.";
+    else status=note(strings().applied)+buzz_pc::modStrings().save;
     return true;
 }
 template<typename Code>
@@ -337,9 +337,10 @@ bool save_all() {
     auto change=buzz_pc_apply_preferences(preferences,true);
     if(!change.accepted){status=change.error;return false;}
     std::string error;
-    if(!buzz_pc_save_input_preferences(input,error)){status="Audio/video saved; controller settings were NOT saved: "+error;return false;}
-    if(!apply_input()){status="Settings saved, but controller changes could not be applied: "+status;return false;}
-    status=change.restart||input.players!=buzz_input_players()?"Settings saved. Some changes require a game restart.":"Settings saved.";
+    if(!buzz_pc_save_input_preferences(input,error)){status=note(buzz_pc::modStrings().failed)+error;return false;}
+    if(!apply_input()){status=note(buzz_pc::modStrings().saved)+status;return false;}
+    status=buzz_pc::modStrings().saved;
+    if(change.restart||input.players!=buzz_input_players())status+=" "+restart_hint();
     fprintf(stderr,"[pc-menu] settings saved: volume=%u cap=%u fullscreen=%d offline=%d window=%ux%u render_scale=%u%%\n",preferences.volume_percent,preferences.fps_limit,preferences.fullscreen,preferences.offline,preferences.window_width,preferences.window_height,preferences.render_scale);
     return true;
 }
@@ -384,7 +385,7 @@ void act(buzz_pc::MenuAction action) {
             buzz_android_ui::restart_game();return;
 #else
             // The new copy waits for this one to exit before it starts.
-            if(!buzz_pc_spawn_restart()){status="Could not start the game again. Settings were saved; start it yourself.";return;}
+            if(!buzz_pc_spawn_restart()){status=note(buzz_pc::modStrings().saved)+strings().restart+" (!)";return;}
 #endif
         }
 #ifdef _WIN32
@@ -400,8 +401,9 @@ void act(buzz_pc::MenuAction action) {
         if(row==0){preferences.phone_buzzers=!preferences.phone_buzzers;apply_live();}
         else if(row==1&&!accept){preferences.phone_port=unsigned(std::clamp(int(preferences.phone_port)+direction,1024,65535));apply_live();}
         else if(row==2&&accept)buzz_phone::host().set_locked(!phone_status.locked);
-        else if(row==3&&accept){buzz_phone::host().reset();status="All phones removed. They can join again from the same address.";}
+        else if(row==3&&accept){buzz_phone::host().reset();status=buzz_pc::modStrings().removed;}
         else if(row==4&&accept)menu.show(MenuPage::phone_seats);
+        else if(row==5){preferences.phone_startup_qr=!preferences.phone_startup_qr;apply_live();}
         return;
     }
     if(menu.page()==MenuPage::phone_seats) {
@@ -423,8 +425,7 @@ void act(buzz_pc::MenuAction action) {
         } else if(row<=5&&accept) {
             binding_button=row-1;
             binding_pad_neutral=false;
-            status=binding_pad()?"Release the controller buttons, then press the desired button. Escape cancels."
-                                :"Press a key. Backspace clears the binding. Escape cancels.";
+            status=note(strings().input)+(binding_pad()?"":"Backspace / ")+"Esc - "+strings().cancel;
         } else if(row==6&&accept) {
             save_all();
         } else if(row==7&&accept) {
@@ -441,7 +442,7 @@ void act(buzz_pc::MenuAction action) {
         else if(setting==row_window_size) {
             const auto size=next_window_size({preferences.window_width,preferences.window_height},direction,preferences.aspect_ratio);
             preferences.window_width=size.width;preferences.window_height=size.height;apply_live();
-            if(preferences.fullscreen&&status.rfind("Applied",0)==0)status="Window size applies in windowed mode. Borderless uses the desktop resolution.";
+            if(preferences.fullscreen&&status.rfind(strings().applied,0)==0)status=note(strings().size)+strings().window;
         }
         else if(setting==row_aspect_ratio) {
             preferences.aspect_ratio=next_aspect_ratio(preferences.aspect_ratio,direction);
@@ -452,7 +453,7 @@ void act(buzz_pc::MenuAction action) {
         else if(setting==row_upscaler) {
             preferences.upscaler=preferences.upscaler==Upscaler::fsr1?Upscaler::bilinear:Upscaler::fsr1;apply_live();
             if(preferences.upscaler==Upscaler::fsr1&&status.rfind("Applied",0)==0)
-                status="FSR 1 sharpens when the window is larger than the internal resolution.";
+                status=note(strings().sharp)+"FSR 1   ("+strings().size+" > "+strings().resolution+")";
         }
         else if(setting==row_sharpness&&!accept){preferences.fsr_sharpness=unsigned(std::clamp(int(preferences.fsr_sharpness)+direction*10,0,100));apply_live();}
         else if(setting==row_studio_profile) {
@@ -477,35 +478,32 @@ void act(buzz_pc::MenuAction action) {
             for(int i=0;i<int(list.size());++i)if(list[size_t(i)].id==gpu_drivers.selected)index=i;
             index=(index+direction+int(list.size()))%int(list.size());
             buzz_android_ui::select_gpu_driver(list[size_t(index)].id);refresh_android(true);
-            status=gpu_drivers.selected==gpu_drivers.active?"This driver is in use.":
-                std::string("The driver changes after restarting the game.")+restart_hint();
+            status=gpu_drivers.selected==gpu_drivers.active?buzz_pc::modStrings().active:restart_hint();
         }
         else if(setting==row_gpu_install&&accept) {
             buzz_android_ui::install_gpu_driver();
-            status="Choose a driver ZIP (AdrenoTools package, e.g. Mesa Turnip). It is copied into the app and selected.";
+            status=note(buzz_pc::modStrings().install)+"ZIP (AdrenoTools / Mesa Turnip)";
         }
         else if(setting==row_gpu_remove&&accept) {
             refresh_android(true);
             const auto id=gpu_drivers.selected,label=gpu_label(id);
-            if(id.empty())status="The system driver is part of Android and cannot be removed.";
-            else if(id==gpu_drivers.active)status="This driver is in use. Choose another one, restart, then remove it.";
-            else if(buzz_android_ui::remove_gpu_driver(id)){refresh_android(true);status="Removed "+label+". The system driver is selected.";}
-            else status="Could not remove "+label+".";
+            if(id.empty())status=note(strings().remove)+"Android - "+strings().unavailable;
+            else if(id==gpu_drivers.active)status=note(buzz_pc::modStrings().active)+restart_hint();
+            else if(buzz_android_ui::remove_gpu_driver(id)){refresh_android(true);status=note(buzz_pc::modStrings().removed)+label+" / Android";}
+            else status=note(strings().remove)+label+" (!)";
         }
 #endif
     }else {
         // Game controllers are always on; there is no switch to turn them off.
         // Pads join players automatically on the game's player screen.
         if(row==0&&accept){binding_target=0;menu.show(MenuPage::bindings);}
-        else if(row==1){input.players=input.players==4?8:4;status="Buzzer count is saved for the next game start.";}
+        else if(row==1){input.players=input.players==4?8:4;status=restart_hint();}
         else if(row==2){preferences.button_hints=!preferences.button_hints;apply_live();}
         else if(row==3&&accept)menu.show(MenuPage::controller_options);
 #ifdef __ANDROID__
         else if(row==4) {
             touch_mode=(touch_mode+direction+3)%3;buzz_android_ui::set_touch_mode(touch_mode);
-            status=touch_mode==buzz_android_ui::touch_auto?"The buzzers appear when you touch the screen and hide when unused or when a controller is used.":
-                touch_mode==buzz_android_ui::touch_always?"The buzzers stay on screen. The arrow beside them hides them.":
-                "No on-screen buzzers. The arrow at the right edge brings them back.";
+            status=note(strings().touch)+(touch_mode==buzz_android_ui::touch_auto?strings().hidden:touch_mode==buzz_android_ui::touch_always?strings().always:buzz_pc::modStrings().off);
         }
 #endif
     }
@@ -671,6 +669,32 @@ bool init(const ps3_host_overlay_frame& frame) {
     return false;
 #endif
 }
+void phone_control(buzz_phone::MenuCommand cmd){
+    using C=buzz_phone::MenuCommand;
+    using namespace buzz_pc;
+    if(cmd==C::none)return;
+    if(cmd==C::open){if(!menu.open())navigate(MenuAction::toggle);return;}
+    if(!menu.open())return;
+    if(cmd==C::resume){
+        if(binding_button>=0)navigate(MenuAction::back);
+        navigate(MenuAction::toggle);return;
+    }
+    if(cmd==C::back){act(MenuAction::back);return;}
+    // A LAN player cannot launch external tools or confirm exit/restart.
+    if(binding_button>=0)return;
+    if(cmd==C::accept && !menu.tabs_focused()){
+        if(menu.page()==MenuPage::quit_confirm && menu.selection()!=0)return;
+        if(menu.page()==MenuPage::mods && menu.selection()<menu.option_rows())return;
+    }
+    switch(cmd){
+        case C::up:act(MenuAction::up);break;
+        case C::down:act(MenuAction::down);break;
+        case C::left:act(MenuAction::left);break;
+        case C::right:act(MenuAction::right);break;
+        case C::accept:act(MenuAction::accept);break;
+        default:break;
+    }
+}
 void controller() {
     using buzz_pc::MenuAction;
     if(buzz_input_take_menu_request())navigate(MenuAction::toggle);
@@ -700,110 +724,118 @@ void controller() {
 }
 std::string row_label(int row) {
     using buzz_pc::MenuPage;
+    const auto& tr=buzz_pc::modStrings();
+    const auto& t=strings();
+    const auto flag=[&](bool enabled){return std::string_view(tr.code)=="pl"?(enabled?"Wł.":"Wył."):(enabled?tr.on:tr.off);};
+    const auto profile=[&](buzz::StudioProfile v){
+        using P=buzz::StudioProfile;
+        return v==P::quality?t.quality:v==P::balanced?t.balanced:v==P::performance?t.speed:"Auto";
+    };
+    const char* binding_colors[]={t.red,t.yellow,t.green,t.orange,t.blue};
     const int setting=menu.setting_row(row);
     if(menu.root()&&setting>=buzz_pc::row_save)
-        return setting==buzz_pc::row_save?"SAVE SETTINGS":setting==buzz_pc::row_return?"RESUME GAME":"QUIT / RESTART...";
+        return setting==buzz_pc::row_save?tr.save:setting==buzz_pc::row_return?tr.resume:tr.quit;
     if(menu.page()==MenuPage::quit_confirm){
-        return row==0?"KEEP PLAYING":row==1?"SAVE AND RESTART":"QUIT GAME";
+        return row==0?tr.resume:row==1?t.restart:t.exit;
     }
     if(menu.page()==MenuPage::phones) {
-        if(row==0)return std::string("HOST PHONE BUZZERS: ")+(phone_status.running?"ON":preferences.phone_buzzers?"ON [unavailable]":"OFF");
-        if(row==1)return "HTTP PORT: "+std::to_string(preferences.phone_port);
-        if(row==2)return std::string("JOINING: ")+(phone_status.locked?"LOCKED":"OPEN");
-        if(row==3)return "REMOVE ALL PHONES";
-        return "MANAGE PAIRED PHONES  >";
+        if(row==0)return note(tr.phones)+(phone_status.running?flag(true):preferences.phone_buzzers?t.unavailable:flag(false));
+        if(row==1)return "HTTP   /   "+std::to_string(preferences.phone_port);
+        if(row==2)return note(t.join)+(phone_status.locked?t.locked:t.open);
+        if(row==3)return note(t.remove)+tr.phones+"  (P1–8)";
+        if(row==5)return note(t.startupQR)+flag(preferences.phone_startup_qr);
+        return std::string(tr.phones)+"   >";
     }
     if(menu.page()==MenuPage::phone_seats) {
-        if(row==8)return "BACK";
+        if(row==8)return t.back;
         const auto player=unsigned(row);const auto& seat=phone_status.seats[player];
-        if(player>=buzz_input_players())return "P"+std::to_string(player+1)+": unavailable (4-slot mode)";
-        return "P"+std::to_string(player+1)+": "+(seat.reserved?seat.name+(seat.online?" [online]":" [away]")+" - REMOVE":"available");
+        if(player>=buzz_input_players())return "P"+std::to_string(player+1)+": "+t.unavailable+" (P1–4)";
+        return "P"+std::to_string(player+1)+": "+(seat.reserved?seat.name+" ["+(seat.online?tr.active:tr.inactive)+"] - "+t.remove:"–");
     }
     if(menu.page()==MenuPage::controller_options) {
-        if(row==0)return "USE DEFAULT PRESET (L1/R1 + FACE BUTTONS)";
-        if(row==1)return "TAP RETENTION                  "+std::to_string(input.pulse_ms)+" ms";
-        if(row==2)return std::string("BACKGROUND GAMEPADS      ")+(input.background_gamepads?"ON":"OFF");
-        return "BACK";
+        if(row==0)return note(t.preset)+"(L1/R1 + A/B/X/Y)";
+        if(row==1)return note(t.hold)+std::to_string(input.pulse_ms)+" ms";
+        if(row==2)return note(t.background)+flag(input.background_gamepads);
+        return t.back;
     }
     if(menu.page()==MenuPage::bindings) {
-        if(row==0)return binding_pad()?std::string("EDIT GAMEPADS (ALL PADS)")
-                                     :"EDIT KEYBOARD PLAYER "+std::to_string(binding_target);
-        if(row==6)return "SAVE CONTROLLER SETTINGS";
-        if(row==7)return "BACK";
+        if(row==0)return binding_pad()?std::string(t.pad):note(t.keyboard)+"P"+std::to_string(binding_target);
+        if(row==6)return tr.save;
+        if(row==7)return t.back;
         const auto color=unsigned(row-1);
         std::string value;
         if(binding_pad())value=buzz_input::pad_button_name(input.pad_buttons[color]);
         else {
             const auto key=input.keys[binding_keyboard()][color];
-            if(!key)value="NONE";
+            if(!key)value="–";
             else if(key==32)value="SPACE";
             else if((key>='A'&&key<='Z')||(key>='0'&&key<='9'))value=char(key);
-            else value="KEY "+std::to_string(key);
+            else value="#"+std::to_string(key);
         }
-        return std::string(binding_colors[color])+": "+(binding_button==int(color)?"WAITING FOR INPUT":value);
+        return std::string(binding_colors[color])+": "+(binding_button==int(color)?t.input:value);
     }
     if(menu.page()==MenuPage::settings) {
         using namespace buzz_pc;
         const auto size=[](unsigned w,unsigned h){return std::to_string(w)+"x"+std::to_string(h);};
         switch(setting) {
-            case row_volume:return "VOLUME                                      "+std::to_string(preferences.volume_percent)+"%";
-            case row_frame_lock:return "FRAME LIMIT                         "+(preferences.fps_limit?std::to_string(preferences.fps_limit)+" FPS":std::string("UNCAPPED"));
-            case row_performance_overlay:return std::string("PERFORMANCE OVERLAY                 ")+(preferences.performance_overlay?"ON":"OFF");
-            case row_display_mode:return std::string("DISPLAY MODE        ")+(preferences.fullscreen?"BORDERLESS (DESKTOP)":"WINDOWED");
+            case row_volume:return note(t.volume)+std::to_string(preferences.volume_percent)+"%";
+            case row_frame_lock:return note(t.limit)+(preferences.fps_limit?std::to_string(preferences.fps_limit)+" FPS":std::string(t.unlimited));
+            case row_performance_overlay:return note(t.hud)+flag(preferences.performance_overlay);
+            case row_display_mode:return note(t.mode)+(preferences.fullscreen?t.borderless:t.window);
             case row_window_size: {
-                std::string value=!preferences.window_width?"DEFAULT 1280x720":size(preferences.window_width,preferences.window_height);
+                std::string value=!preferences.window_width?"1280x720":size(preferences.window_width,preferences.window_height);
                 bool preset=!preferences.window_width;
                 for(auto p:window_presets)preset|=p.width==preferences.window_width&&p.height==preferences.window_height;
-                if(!preset)value+=" CUSTOM";
-                return "WINDOW SIZE         "+value+(preferences.fullscreen?" [windowed]":"");
+                if(!preset)value+=std::string(" ")+t.custom;
+                return note(t.size)+value+(preferences.fullscreen?std::string(" [")+t.window+"]":"");
             }
             case row_aspect_ratio:
-                return std::string("ASPECT RATIO        ")+aspect_ratio_name(preferences.aspect_ratio)+
+                return note(t.ratio)+aspect_ratio_name(preferences.aspect_ratio)+
                        (preferences.aspect_ratio==AspectRatio::wide16x9?"":" HOR+")+
-                       (preferences.aspect_ratio!=buzz_pc_active_aspect_ratio()?" [restart]":"");
+                       (preferences.aspect_ratio!=buzz_pc_active_aspect_ratio()?" *":"");
             case row_render_scale: {
                 const auto active=buzz_pc_active_render_scale();
                 const auto scaled=[](unsigned v,unsigned pct){return (v*pct+50)/100;};
-                return "INTERNAL RES.       "+size(scaled(1280,preferences.render_scale),scaled(720,preferences.render_scale))+
-                       (preferences.render_scale!=active?" [restart]":"");
+                return note(t.resolution)+size(scaled(1280,preferences.render_scale),scaled(720,preferences.render_scale))+
+                       (preferences.render_scale!=active?" *":"");
             }
-            case row_upscaler:return std::string("UPSCALING FILTER    ")+(preferences.upscaler==Upscaler::fsr1?"AMD FSR 1":"BILINEAR");
-            case row_sharpness:return "FSR SHARPNESS                         "+std::to_string(preferences.fsr_sharpness)+"%";
+            case row_upscaler:return note(t.filter)+(preferences.upscaler==Upscaler::fsr1?"AMD FSR 1":t.linear);
+            case row_sharpness:return note(t.sharp)+"FSR   "+std::to_string(preferences.fsr_sharpness)+"%";
             case row_studio_profile: {
-                std::string label="STUDIO PROFILE     ";
-                if(preferences.studio_effects)return label+"custom";
+                std::string label=note(t.profile);
+                if(preferences.studio_effects)return label+t.custom;
                 if(preferences.studio_profile==buzz::StudioProfile::automatic) {
-                    if(buzz::default_studio_effects())return label+"environment";
-                    return label+"auto ("+buzz::profile_name(buzz::automatic_choice.load())+")";
+                    if(buzz::default_studio_effects())return label+t.custom;
+                    return label+"Auto ("+profile(buzz::automatic_choice.load())+")";
                 }
-                return label+buzz::profile_name(preferences.studio_profile);
+                return label+profile(preferences.studio_profile);
             }
-            case row_studio_reflections:return std::string("STUDIO FLOOR REFLECTIONS    ")+
-                ((buzz::active_studio_effects().load() & buzz::simple_reflections)?"SIMPLE":
-                 buzz::studio_effect_enabled(buzz::floor_reflections)?"ON":"OFF");
-            case row_studio_bloom:return std::string("STUDIO BLOOM                ")+(buzz::studio_effect_enabled(buzz::bloom)?"ON":"OFF");
-            case row_studio_audience:return std::string("EXTRA AUDIENCE LIGHTING     ")+(buzz::studio_effect_enabled(buzz::audience_lighting)?"ON":"OFF");
-            case row_texture_replace:return std::string("REPLACE TEXTURES [restart]  ")+(preferences.texture_replace?"ON":"OFF");
-            case row_texture_dump:return std::string("DUMP TEXTURES [restart]  ")+(preferences.texture_dump?"ON":"OFF");
-            case row_texture_auto:return std::string("AUTO TEXTURE UPSCALING [restart]  ")+(preferences.texture_auto_upscale?"ON":"OFF");
-            case row_offline:return std::string("OFFLINE MODE [restart]              ")+(preferences.offline?"ON":"OFF");
+            case row_studio_reflections:return note(t.reflection)+
+                ((buzz::active_studio_effects().load() & buzz::simple_reflections)?t.simple:flag(buzz::studio_effect_enabled(buzz::floor_reflections)));
+            case row_studio_bloom:return note(t.glow)+flag(buzz::studio_effect_enabled(buzz::bloom));
+            case row_studio_audience:return note(t.audience)+flag(buzz::studio_effect_enabled(buzz::audience_lighting));
+            case row_texture_replace:return note(t.textures)+flag(preferences.texture_replace)+" *";
+            case row_texture_dump:return note(t.dump)+flag(preferences.texture_dump)+" *";
+            case row_texture_auto:return note(t.scale)+flag(preferences.texture_auto_upscale)+" *";
+            case row_offline:
+                return note(t.offline)+flag(preferences.offline)+" *";
 #ifdef __ANDROID__
-            case row_gpu_driver:return "GPU DRIVER    "+gpu_label(gpu_drivers.selected)+(gpu_drivers.selected!=gpu_drivers.active?"  [restart]":"");
-            case row_gpu_install:return "INSTALL GPU DRIVER FROM ZIP...";
-            case row_gpu_remove:return gpu_drivers.selected.empty()?"REMOVE DRIVER (choose an installed one)":"REMOVE "+gpu_label(gpu_drivers.selected);
+            case row_gpu_driver:return note(t.driver)+gpu_label(gpu_drivers.selected)+(gpu_drivers.selected!=gpu_drivers.active?" *":"");
+            case row_gpu_install:return note(tr.install)+t.driver+" (ZIP)…";
+            case row_gpu_remove:return note(t.remove)+(gpu_drivers.selected.empty()?t.driver:gpu_label(gpu_drivers.selected));
 #endif
             default:return "";
         }
     }
 #ifdef __ANDROID__
-    if(row==4)return std::string("ON-SCREEN BUZZERS      ")+(touch_mode==buzz_android_ui::touch_auto?"HIDE WHEN UNUSED":
-        touch_mode==buzz_android_ui::touch_always?"ALWAYS SHOWN":"OFF");
+    if(row==4)return note(t.touch)+(touch_mode==buzz_android_ui::touch_auto?t.hidden:
+        touch_mode==buzz_android_ui::touch_always?t.always:tr.off);
 #endif
     switch(row) {
-        case 0:return mobile_ui?"CONTROLLER BINDINGS  >":"KEYBOARD AND PAD BINDINGS  >";
-        case 1:return "BUZZER SLOTS [restart]                  "+std::to_string(input.players);
-        case 2:return std::string("BUTTON HINTS ON ANSWERS            ")+(preferences.button_hints?"ON":"OFF");
-        default:return "ADVANCED CONTROLLER OPTIONS  >";
+        case 0:return std::string(t.bindings)+"  >";
+        case 1:return note(t.slots)+std::to_string(input.players)+" *";
+        case 2:return note(t.hints)+flag(preferences.button_hints);
+        default:return std::string(t.advanced)+"  >";
     }
 }
 bool row_adjustable(int row) {
@@ -814,17 +846,163 @@ bool row_adjustable(int row) {
         (menu.page()==buzz_pc::MenuPage::bindings&&row==0)||
         (menu.page()==buzz_pc::MenuPage::phones&&row==1);
 }
-void draw_phone_pairing() {
-    if(!phone_status.running){ImGui::TextWrapped("Enable Host phone buzzers to display the QR code.");return;}
-    static int address=0;
-    address=std::clamp(address,0,std::max(0,int(phone_status.urls.size())-1));
-    if(phone_status.urls.empty())return;
-    const auto& url=phone_status.urls[address];const auto endpoint=url.substr(0,url.find("/#"));
-    ImGui::SetNextItemWidth(-1);
-    if(ImGui::BeginCombo("##phone-address",endpoint.c_str())) {
-        for(unsigned i=0;i<phone_status.urls.size();++i){const auto& u=phone_status.urls[i];if(ImGui::Selectable(u.substr(0,u.find("/#")).c_str(),int(i)==address))address=int(i);}
-        ImGui::EndCombo();
+// Startup instructions share the hosted LAN address with the Phones tab.
+// Draw in a 1280x720 safe area and keep each QR module on whole pixels.
+void draw_phone_card(const std::string& url){
+    auto* draw=ImGui::GetForegroundDrawList();
+    const auto view=ImGui::GetIO().DisplaySize;
+    const float s=std::min(view.x/1280.f,view.y/720.f);
+    if(s<=0)return;
+    const float x=(view.x-1280*s)/2,y=(view.y-720*s)/2;
+    auto at=[&](float a,float b){return ImVec2(x+s*a,y+s*b);};
+    auto rect=[&](float a,float b,float w,float h,float r,ImU32 c){draw->AddRectFilled(at(a,b),at(a+w,b+h),c,r*s);};
+    auto dot=[&](float a,float b,float r,ImU32 c){draw->AddCircleFilled(at(a,b),r*s,c,64);};
+    const auto white=IM_COL32_WHITE,ink=IM_COL32(23,23,26,255);
+    const auto& t=strings();
+    // Give the instruction text a narrow, heavy face without changing the
+    // menu atlas or losing the fallback glyphs for non-Latin scripts.
+    const std::string_view lang=buzz_pc::modStrings().code;
+    const float narrow=(lang=="ja"||lang=="ko"||lang=="zh")?1.f:.79f;
+    auto text=[&](float cx,float cy,float size,float width,const char* str,ImU32 color=IM_COL32_WHITE){
+        auto* font=ImGui::GetFont();
+        float px=size*s;
+        auto dims=font->CalcTextSizeA(px,FLT_MAX,0,str);
+        const float stretch=std::min(narrow,width*s/std::max(1.f,dims.x));
+        const auto center=at(cx,cy);
+        const auto begin=draw->VtxBuffer.Size;
+        for(int i=0;i<2;++i)
+            draw->AddText(font,px,{center.x-dims.x*.5f+i*std::max(1.f,px*.038f),center.y-dims.y*.5f},color,str);
+        for(int i=begin;i<draw->VtxBuffer.Size;++i){
+            auto& p=draw->VtxBuffer[i].pos;
+            p.x=center.x+(p.x-center.x)*stretch;
+        }
+        return dims.x*stretch/s;
+    };
+    draw->AddRectFilled({0,0},view,IM_COL32_BLACK);
+    text(640,57,38,1080,t.phoneTitle);
+    text(640,101,29,1060,t.scan);
+    // White-rimmed diagram, shaded like the original setup illustrations.
+    rect(190,144,900,378,18,white);
+    const int panel=draw->VtxBuffer.Size;
+    rect(194,148,892,370,14,white);
+    for(int i=panel;i<draw->VtxBuffer.Size;++i){
+        auto& v=draw->VtxBuffer[i];
+        const float k=std::clamp((v.pos.y-y-148*s)/(370*s),0.f,1.f);
+        v.col=IM_COL32(int(244-148*k),int(247-113*k),int(251-44*k),v.col>>IM_COL32_A_SHIFT);
     }
+
+    static std::string last;
+    static std::unique_ptr<qrcodegen::QrCode> code;
+    if(last!=url){
+        try{code=std::make_unique<qrcodegen::QrCode>(qrcodegen::QrCode::encodeText(url.c_str(),qrcodegen::QrCode::Ecc::MEDIUM));last=url;}
+        catch(...){buzz_input::startup_card.visible=false;return;}
+    }
+    const int count=code->getSize(),unit=std::max(1,int(322*s/(count+8)));
+    const auto center=at(424,316);
+    const float left=std::round(center.x-count*unit*.5f),up=std::round(center.y-count*unit*.5f);
+    rect(253,161,342,344,12,white);
+    for(int j=0;j<count;++j)for(int i=0;i<count;++i)if(code->getModule(i,j))
+        draw->AddRectFilled({left+i*unit,up+j*unit},{left+(i+1)*unit,up+(j+1)*unit},IM_COL32_BLACK);
+    text(424,481,22,319,url.c_str(),ink);
+
+    // Handset drawn in perspective, with a raised bezel and five keys.
+    auto button=[&](float cx,float cy,float r){
+        dot(cx,cy+3,r+3,ink);
+        dot(cx,cy+3,r,IM_COL32(135,0,0,255));
+        dot(cx,cy-1,r,IM_COL32(255,17,14,255));
+        dot(cx-r*.34f,cy-r*.53f,r*.15f,IM_COL32(255,224,210,255));
+    };
+    const int handset=draw->VtxBuffer.Size;
+    rect(786,177,177,318,27,ink);
+    rect(789,180,171,312,24,IM_COL32(156,156,160,255));
+    rect(780,169,177,319,27,ink);
+    rect(783,172,171,313,24,white);
+    rect(794,195,149,264,9,ink);
+    rect(797,198,143,258,6,IM_COL32(235,236,240,255));
+    rect(845,181,48,5,3,ink);
+    dot(829,183,3,ink);
+    rect(844,470,50,5,3,ink);
+    button(868,256,43);
+    text(868,257,25,74,"BUZZ!");
+    constexpr ImU32 keys[]={IM_COL32(0,123,246,255),IM_COL32(255,138,0,255),
+                            IM_COL32(0,192,60,255),IM_COL32(255,221,0,255)};
+    for(int i=0;i<4;i++){
+        const float yy=315+33*i;
+        rect(808,yy,121,28,8,ink);
+        rect(811,yy+3,115,22,5,keys[i]);
+        rect(815,yy+4,107,3,1,IM_COL32(255,255,255,145));
+    }
+    for(int i=handset;i<draw->VtxBuffer.Size;++i){
+        auto& p=draw->VtxBuffer[i].pos;
+        const float dx=p.x-at(868,0).x,dy=p.y-at(0,330).y;
+        p.x-=.22f*dy+dx*dy*.00021f/s;
+        p.y+=.074f*dx;
+    }
+    for(int i=0;i<3;i++){
+        draw->PathArcTo(at(776,319),(49+i*24)*s,2.52f,3.83f,24);
+        draw->PathStroke(ink,0,10*s);
+        draw->PathArcTo(at(776,319),(49+i*24)*s,2.52f,3.83f,24);
+        draw->PathStroke(white,0,5*s);
+    }
+    text(640,566,30,1080,t.phoneReady);
+    const float w=text(675,627,32,986,t.phoneContinue);
+    const float bx=633-w*.5f;
+    // Raised red buzzer in a white oval casing.
+    const int icon=draw->VtxBuffer.Size;
+    dot(bx,633,31,IM_COL32(175,175,180,255));
+    dot(bx,628,31,white);
+    button(bx,625,23);
+    for(int i=icon;i<draw->VtxBuffer.Size;++i){
+        auto& p=draw->VtxBuffer[i].pos;
+        p.y=at(0,627).y+(p.y-at(0,627).y)*.73f;
+    }
+}
+static std::string startup_url;
+static bool startup_paused=false;
+static void startup_tick(){
+    if(startup_url.empty())return;
+    static uint64_t next_check=0;
+    if(menu_ticks()>=next_check){
+        next_check=menu_ticks()+1000;
+        const auto host=buzz_phone::host().status();
+        if(!host.running || host.urls.empty() || host.urls.front().rfind("http://127.0.0.1:",0)==0)
+            buzz_input::startup_card.visible=false;
+        else startup_url=host.urls.front();
+    }
+    if(!buzz_input::startup_card.visible || menu.open()){
+        buzz_input::startup_card.visible=false;
+        startup_url.clear();
+        if(startup_paused && !menu.open())pause_events(false);
+        startup_paused=false;
+    }
+}
+void draw_phone_pairing() {
+    if(!phone_status.running){ImGui::TextWrapped("%s",strings().qr);return;}
+    static std::string chosen;
+    const auto& urls=phone_status.urls;
+    if(urls.empty() || urls.front().rfind("http://127.0.0.1:",0)==0){
+        chosen.clear();
+        ImGui::TextWrapped("LAN / Wi-Fi - %s",strings().unavailable);
+        ImGui::TextWrapped("%s",strings().network);
+        return;
+    }
+    auto selected=std::find(urls.begin(),urls.end(),chosen);
+    if(selected==urls.end())chosen.clear();
+    size_t index=chosen.empty()?0:size_t(selected-urls.begin());
+    auto label=[&](size_t i){return phone_status.interface_names[i]+"  /  "+urls[i];};
+    if(urls.size()>1){
+        ImGui::SetNextItemWidth(-1);
+        if(ImGui::BeginCombo("##phone-address",label(index).c_str())) {
+            for(size_t i=0;i<urls.size();++i){
+                if(ImGui::Selectable(label(i).c_str(),i==index)){
+                    index=i;
+                    chosen=i?urls[i]:std::string{};
+                }
+            }
+            ImGui::EndCombo();
+        }
+    }else ImGui::TextUnformatted(phone_status.interface_names.front().c_str());
+    const auto& url=urls[index];
     static std::string encoded;
     static std::unique_ptr<qrcodegen::QrCode> qr;
     if(encoded!=url) {
@@ -842,16 +1020,10 @@ void draw_phone_pairing() {
         }
         ImGui::Dummy(ImVec2(extent,extent));
     }
-    ImGui::TextWrapped(mobile_ui?"Scan with your phone camera. Phones must be on the same Wi-Fi as this device, or connected to its hotspot.":
-        "Scan with your phone camera. Use the same Wi-Fi as this PC.");
-    if(ImGui::Button("Copy pairing link"))ImGui::SetClipboardText(url.c_str());
+    ImGui::TextWrapped("%s",strings().scan);
+    if(ImGui::Button(strings().copy))ImGui::SetClipboardText(url.c_str());
     ImGui::TextWrapped("%s",url.c_str());
-    if(endpoint.find("127.0.0.1")!=std::string::npos)ImGui::TextWrapped(mobile_ui?
-        "Loopback is for this device only. Connect to Wi-Fi or turn on the hotspot, then switch hosting off and on.":
-        "Loopback is for this PC only. Select a LAN address above. If none is listed, connect the PC to Wi-Fi or Ethernet and restart hosting.");
-    ImGui::TextDisabled("Local HTTP / trusted networks only");
-    if(!mobile_ui)ImGui::TextWrapped("Allow this game's port on private networks in Windows Firewall if phones cannot connect. Guest Wi-Fi may block devices from reaching the PC.");
-    else ImGui::TextWrapped("Guest Wi-Fi often blocks devices from reaching each other; a hotspot from this device always works.");
+    ImGui::TextWrapped("%s",strings().network);
 }
 // The menu is laid out for a ~900 px tall window; larger windows (1440p,
 // 4K, borderless) scale it up instead of showing a postage stamp.
@@ -890,7 +1062,15 @@ void touch_scroll(){
     if(!mobile_ui||!ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows|ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))return;
     if(ImGui::IsMouseDown(0)&&touch_dragged())ImGui::SetScrollY(ImGui::GetScrollY()-ImGui::GetIO().MouseDelta.y);
 }
-bool tap(const char* label,const ImVec2& size){return ImGui::Button(label,size)&&!touch_dragged();}
+bool tap(const char* label,const ImVec2& size){
+    const float room=(size.x>0?size.x:ImGui::GetContentRegionAvail().x+size.x)-2*ImGui::GetStyle().FramePadding.x;
+    const float width=ImGui::CalcTextSize(label,nullptr,true).x;
+    const bool shrink=room>0 && width>room;
+    if(shrink)ImGui::PushFont(nullptr,ImGui::GetFontSize()*std::max(.65f,room/width)/ImGui::GetStyle().FontScaleMain);
+    const bool pressed=ImGui::Button(label,size);
+    if(shrink)ImGui::PopFont();
+    return pressed&&!touch_dragged();
+}
 #ifdef BUZZ_PC_TROPHIES
 void draw_trophy_rows(uint64_t earned,float ui,bool scroll_selection) {
     auto* font=ImGui::GetFont();
@@ -910,7 +1090,7 @@ void draw_trophy_rows(uint64_t earned,float ui,bool scroll_selection) {
             menu.select(row);
         ImGui::PopStyleColor(3);
         if(selected&&scroll_selection)ImGui::SetScrollHereY(.5f);
-        const char* state=unlocked?"Unlocked":"Locked";
+        const char* state=unlocked?strings().unlock:strings().locked;
         const float state_size=14*ui;
         const float state_width=font->CalcTextSizeA(state_size,FLT_MAX,0,state).x;
         const float title_width=font->CalcTextSizeA(20*ui,FLT_MAX,0,trophy.title).x;
@@ -951,7 +1131,7 @@ void draw_trophy_toast(const buzz_trophies::Trophy& trophy,uint64_t remaining) {
     draw->AddLine(point(-6,11),point(6,11),gold,2.5f*ui);
 
     auto* font=ImGui::GetFont();
-    draw->AddText(font,14*ui,ImVec2(low.x+70*ui,low.y+14*ui),gold,"Trophy unlocked");
+    draw->AddText(font,14*ui,ImVec2(low.x+70*ui,low.y+14*ui),gold,strings().unlock);
     const float available=width-84*ui;
     const float title_width=font->CalcTextSizeA(22*ui,FLT_MAX,0,trophy.title).x;
     const float title_size=22*ui*std::min(1.0f,available/std::max(title_width,1.0f));
@@ -1115,6 +1295,7 @@ void draw_mods(float ui,bool scroll){
 }
 void draw_menu() {
     const auto& tr=buzz_pc::modStrings();
+    const auto& t=strings();
     auto& io=ImGui::GetIO();auto size=io.DisplaySize;
     const float ui=menu_scale(size.y);
     ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0,0),size,IM_COL32(4,5,20,200));
@@ -1133,7 +1314,7 @@ void draw_menu() {
     if(menu.tab()==buzz_pc::MenuTab::phones)phone_status=buzz_phone::host().status();
     ImGui::SetCursorScreenPos(ImVec2(p.x+18*ui,p.y+(header-ImGui::GetFontSize())*.5f));
     const bool modsPage=menu.page()==buzz_pc::MenuPage::mods;
-    ImGui::TextUnformatted(modsPage?(std::string("BUZZ!  /  ")+tr.mods).c_str():menu.page()==buzz_pc::MenuPage::trophies?"BUZZ!  /  TROPHIES":mobile_ui?"BUZZ!  /  SETTINGS":"BUZZ!  /  PC SETTINGS");
+    ImGui::Text("BUZZ!  /  %s",modsPage?tr.mods:menu.page()==buzz_pc::MenuPage::trophies?tr.trophies:t.settings);
     menu.set_mod_rows(mod_row_count());
     ImGui::SetCursorScreenPos(ImVec2(p.x,p.y+header+14*ui));
     // Real model-driven tabs, shared by mouse, keyboard, pad and five-button
@@ -1146,24 +1327,26 @@ void draw_menu() {
         ImGui::PushStyleColor(ImGuiCol_Button,active?ImVec4(.48f,.12f,.86f,1):ImVec4(.12f,.13f,.24f,1));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize,active&&menu.tabs_focused()?2*ui:0);
 
-        if(tap(modsPage?tr.tabs()[tab]:tab==int(buzz_pc::MenuTab::mods)?tr.mods:buzz_pc::menu_tab_names[tab],ImVec2(tab_width,std::max(38*ui,touch)))&&binding_button<0){menu.set_tab(buzz_pc::MenuTab(tab));status.clear();}
+        if(tap(tr.tabs()[tab],ImVec2(tab_width,std::max(38*ui,touch)))&&binding_button<0){
+            menu.set_tab(buzz_pc::MenuTab(tab));status.clear();
+        }
         ImGui::PopStyleVar();ImGui::PopStyleColor();if(tab+1<tab_count)ImGui::SameLine();
     }
     ImGui::PopStyleVar();
     if(menu.page()==buzz_pc::MenuPage::controllers) {
         const bool first=buzz_input_physical_connected(0),second=buzz_input_physical_connected(1);
         const char* enabled=getenv("BUZZ_PHYSICAL_BUZZERS");
-        const char* state=enabled&&std::strcmp(enabled,"0")==0?"disabled":
-            buzz_hid_host_registered()?"ready":"unavailable";
-        ImGui::TextDisabled("Buzz USB: %s | P1-4 %s | P5-8 %s | hardware-unverified",
-            state,first?"connected":"-",second?"connected":"-");
-        if(second&&input.players==4)ImGui::TextWrapped("Receiver 2 needs eight buzzer slots (restart).");
+        const char* state=enabled&&std::strcmp(enabled,"0")==0?tr.off:
+            buzz_hid_host_registered()?tr.on:t.unavailable;
+        ImGui::TextDisabled("Buzz USB: %s | P1-4 %s | P5-8 %s | [beta]",
+            state,first?tr.active:"-",second?tr.active:"-");
+        if(second&&input.players==4)ImGui::TextWrapped("USB 2 / %s: 8  %s",t.slots,tr.restart);
     }
     if(!menu.root()){
         const auto page=menu.page();
-        ImGui::TextDisabled("%s",page==buzz_pc::MenuPage::bindings?"KEYBOARD / PAD BINDINGS":
-            page==buzz_pc::MenuPage::controller_options?"ADVANCED CONTROLLER OPTIONS":
-            page==buzz_pc::MenuPage::phone_seats?"PAIRED PHONES":"QUIT OR RESTART?");
+        ImGui::TextDisabled("%s",page==buzz_pc::MenuPage::bindings?t.bindings:
+            page==buzz_pc::MenuPage::controller_options?t.advanced:
+            page==buzz_pc::MenuPage::phone_seats?tr.phones:tr.quit);
     }
 #ifdef BUZZ_PC_TROPHIES
     const bool trophies=menu.page()==buzz_pc::MenuPage::trophies;
@@ -1172,7 +1355,7 @@ void draw_menu() {
         earned=buzz_trophies::progress.earned();
         int unlocked=0;
         for(const auto& trophy:buzz_trophies::catalog)if(earned&trophy.bit())++unlocked;
-        ImGui::Text("%d of %d trophies unlocked",unlocked,trophy_count);
+        ImGui::Text("%s  %d / %d",tr.trophies,unlocked,trophy_count);
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram,ImVec4(.93f,.68f,.27f,1));
         ImGui::ProgressBar(float(unlocked)/trophy_count,ImVec2(-1,5*ui),"");
         ImGui::PopStyleColor();
@@ -1235,7 +1418,7 @@ void draw_menu() {
             const bool selected=!menu.tabs_focused()&&menu.selection()==first+i;
             ImGui::PushStyleColor(ImGuiCol_Button,selected?ImVec4(.48f,.12f,.86f,1):ImVec4(.12f,.13f,.24f,1));
 
-            const auto label=modsPage?std::string(tr.footer()[i]):row_label(first+i);
+            const auto label=std::string(tr.footer()[i]);
             const auto page_before=menu.page();
             if(tap(label.c_str(),ImVec2(button_width,std::max(40*ui,touch)))){menu.select(first+i);act(buzz_pc::MenuAction::accept);}
             ImGui::PopStyleColor();
@@ -1244,21 +1427,16 @@ void draw_menu() {
         }
     }
     if(!status.empty())ImGui::TextWrapped("%s",status.c_str());
-    else if(modsPage)ImGui::TextDisabled("%s",pause_guest&&host_pause?tr.paused:tr.running);
+    else if(menu.tab()==buzz_pc::MenuTab::graphics||menu.page()==buzz_pc::MenuPage::controllers)
+        ImGui::TextDisabled("* %s",tr.restart);
     else if(phones&&!phone_status.error.empty())ImGui::TextWrapped("%s",phone_status.error.c_str());
-    else ImGui::TextDisabled(pause_guest&&host_pause?"The game is paused while this menu is open.":"Game continues running while this menu is open.");
+    else ImGui::TextDisabled("%s",pause_guest&&host_pause?tr.paused:tr.running);
     // Wrapped: system fonts differ in width (Segoe UI, Noto Sans, DejaVu Sans).
     if(mobile_ui){ImGui::End();ImGui::PopStyleColor();return;} // touch and the device's pad need no key legend
     ImGui::PushStyleColor(ImGuiCol_Text,ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    if(modsPage){
-        ImGui::TextWrapped("%s",tr.select);
-        ImGui::TextWrapped("%s",tr.navigate);
-    }else{
-    ImGui::TextWrapped("%s",menu.tabs_focused()?"Tabs: YELLOW / GREEN = previous / next   RED = enter":
-        menu.page()==buzz_pc::MenuPage::trophies?"Trophies: BLUE / ORANGE = browse":
-        "Buzz: BLUE / ORANGE = up / down   YELLOW / GREEN = adjust   RED = select");
-    ImGui::TextWrapped("BLUE above first option: tabs   Arrows / D-pad also work   ESC / START: resume");
-    }
+    ImGui::TextWrapped("%s",tr.select);
+    if(modsPage||menu.page()==buzz_pc::MenuPage::trophies)ImGui::TextWrapped("%s",tr.navigate);
+    else ImGui::TextWrapped("%s / %s  -  %s     %s",t.yellow,t.green,t.adjust,tr.navigate);
     ImGui::PopStyleColor();
     ImGui::End();ImGui::PopStyleColor();
 }
@@ -1273,13 +1451,13 @@ void draw_performance(const ps3_host_overlay_frame& frame) {
             performance_sample.fps,frame.draw_calls,frame.render_width,frame.render_height,frame.width,frame.height);
         ++test_stage;
     }
-    char fps[64],text[256];
-    if(paused)std::snprintf(fps,sizeof fps,"FPS  --  (paused)");
+    char fps[128],text[512];
+    if(paused)std::snprintf(fps,sizeof fps,"FPS  --  (%s)",buzz_pc::modStrings().paused);
     else if(performance_sample.ready)std::snprintf(fps,sizeof fps,"FPS  %.1f",performance_sample.fps);
     else std::snprintf(fps,sizeof fps,"FPS  --");
-    std::snprintf(text,sizeof text,"%s  /  %s\nDraw calls  %u / frame\nRender  %u x %u\nOutput  %u x %u",
-        frame.api==PS3_HOST_OVERLAY_METAL?"Metal":frame.api==PS3_HOST_OVERLAY_VULKAN?"Vulkan":"D3D12",fps,frame.draw_calls,
-        frame.render_width,frame.render_height,frame.width,frame.height);
+    std::snprintf(text,sizeof text,"%s  /  %s\n%s  %u\n%s  %u x %u\n%s  %u x %u",
+        frame.api==PS3_HOST_OVERLAY_METAL?"Metal":frame.api==PS3_HOST_OVERLAY_VULKAN?"Vulkan":"D3D12",fps,strings().draws,frame.draw_calls,
+        strings().resolution,frame.render_width,frame.render_height,strings().output,frame.width,frame.height);
     auto* font=ImGui::GetFont();
     const auto extent=font->CalcTextSizeA(font_size,FLT_MAX,0,text);
     const float pad=10*scale,margin=12*scale;
@@ -1537,7 +1715,8 @@ void draw(const ps3_host_overlay_frame* frame) {
 #else
     window=static_cast<decltype(window)>(frame->window);
 #endif
-    test_actions();controller();
+    phone_control(buzz_phone::host().take_menu_command());
+    test_actions();controller();startup_tick();
     const bool show_performance=buzz_pc_performance_overlay_enabled();
     if(!show_performance)performance_sample.reset();
     const bool show_hints=button_hints_visible();
@@ -1551,13 +1730,18 @@ void draw(const ps3_host_overlay_frame* frame) {
 #else
     constexpr bool show_trophy=false;
 #endif
-    if(!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty()&&!scene)return;
-    if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
+    if(startup_url.empty()&&!menu.open()&&!show_performance&&!show_hints&&!show_trophy&&caption.title.empty()&&!scene)return;
+    if(!initialized&&!init(*frame)){release_resources();buzz_caption::available=false;failed=true;buzz_input::startup_card.visible=false;menu.close();pause_events(false);capture();buzz_input_enable_menu(false);fprintf(stderr,"[pc-menu] overlay init FAILED\n");return;}
+    if(!startup_url.empty()&&!startup_paused){
+        pause_events(true);
+        startup_paused=true;
+    }
     const auto draw_widgets=[&]{
         ImGui::NewFrame();
         buzz_caption::draw(caption);
         buzz_scene::draw(scene);
-        if(menu.open())draw_menu();
+        if(!startup_url.empty())draw_phone_card(startup_url);
+        else if(menu.open())draw_menu();
         if(show_hints)draw_button_hints(*frame);
         if(show_performance)draw_performance(*frame);
 #ifdef BUZZ_PC_TROPHIES
@@ -1588,7 +1772,8 @@ void draw(const ps3_host_overlay_frame* frame) {
     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(),commands);
 #elif defined(__APPLE__)
     buzz_mac_overlay_render(*frame, [](const ps3_host_overlay_frame& metal) {
-        if(menu.open())draw_menu();
+        if(!startup_url.empty())draw_phone_card(startup_url);
+        else if(menu.open())draw_menu();
         if(button_hints_visible())draw_button_hints(metal);
         if(buzz_pc_performance_overlay_enabled())draw_performance(metal);
     });
@@ -1640,6 +1825,14 @@ void buzz_pc_overlay_register(){
 #else
     const ps3_host_overlay_hooks hooks{message,menu_ui_enabled?draw:nullptr,shutdown};
 #endif
+    if(menu_ui_enabled&&preferences.phone_buzzers&&preferences.phone_startup_qr&&!getenv("BUZZ_NO_VIRTUAL_BUZZER")){
+        const auto host=buzz_phone::host().status();
+        if(host.running && !host.urls.empty() && host.urls[0].rfind("http://127.0.0.1:",0)!=0){
+            startup_url=host.urls[0];
+            buzz_input::startup_card.visible=true;
+        }
+    }
+    buzz_phone::menu_available=menu_ui_enabled;
     ps3_host_set_overlay(&hooks);
     buzz_input_enable_menu(menu_ui_enabled);
 }

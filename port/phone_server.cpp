@@ -1,4 +1,6 @@
 #include "phone_server.h"
+#include "buzzer_input.h"
+#include <deque>
 #include "phone_sessions.h"
 // Header-only HTTP transport, with bounded workers, queue and request sizes.
 #include "../third_party/cpp-httplib/httplib.h"
@@ -19,7 +21,8 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
-#include <set>
+#include "phone_network.h"
+#include <map>
 #include <thread>
 
 namespace buzz_phone {
@@ -30,7 +33,10 @@ const char page[]=
 const char style[]=
 #include "phone_web/style.inc"
 ;
-const char script[]=
+// Serve the catalog and controller together, including on offline LANs.
+const std::string script=std::string(
+#include "phone_web/locales.inc"
+) +
 #include "phone_web/script.inc"
 ;
 uint64_t now_ms() {
@@ -61,30 +67,81 @@ bool number(const std::string& text,uint64_t& n) {
     return parsed.ec==std::errc{}&&parsed.ptr==text.data()+text.size()&&n<=9007199254740991ull;
 }
 // Private IPv4 interfaces only. The local URL remains available for diagnostics.
-std::vector<std::string> addresses() {
-    std::set<std::string> result;
-    auto add=[&](const sockaddr* address) {
+std::vector<network::Address> addresses() {
+    std::vector<network::Address> result;
+    auto add=[&](const sockaddr* address,const std::string& name,const std::string& description,
+                 bool lan,bool gateway,uint64_t metric) {
         if(!address||address->sa_family!=AF_INET)return;
         const auto* ipv4=reinterpret_cast<const sockaddr_in*>(address);
         const uint32_t ip=ntohl(ipv4->sin_addr.s_addr);
         if((ip>>24)!=10&&(ip>>20)!=0xac1&&(ip>>16)!=0xc0a8&&(ip>>16)!=0xa9fe)return;
         char text[INET_ADDRSTRLEN]{};
-        if(inet_ntop(AF_INET,&ipv4->sin_addr,text,sizeof(text)))result.insert(text);
+        if(inet_ntop(AF_INET,&ipv4->sin_addr,text,sizeof(text)))network::consider(result,text,name,description,lan,gateway,metric);
     };
 #ifdef _WIN32
+    auto utf8=[](const wchar_t* value){
+        if(!value)return std::string{};
+        int n=WideCharToMultiByte(CP_UTF8,0,value,-1,nullptr,0,nullptr,nullptr);
+        if(n<=1)return std::string{};
+        std::string text(n,'\0');
+        WideCharToMultiByte(CP_UTF8,0,value,-1,text.data(),n,nullptr,nullptr);
+        text.pop_back();return text;
+    };
+    std::map<ULONG,ULONG> defaults;
+    PMIB_IPFORWARD_TABLE2 routes=nullptr;
+    if(GetIpForwardTable2(AF_INET,&routes)==NO_ERROR){
+        for(ULONG i=0;i<routes->NumEntries;++i){
+            const auto& route=routes->Table[i];
+            if(route.DestinationPrefix.PrefixLength!=0)continue;
+            auto [it,inserted]=defaults.emplace(route.InterfaceIndex,route.Metric);
+            if(!inserted)it->second=std::min(it->second,route.Metric);
+        }
+        FreeMibTable(routes);
+    }
     ULONG size=16384;std::vector<unsigned char> buffer(size);ULONG code;
     for(int i=0;i<3;++i) {
         code=GetAdaptersAddresses(AF_INET,GAA_FLAG_SKIP_ANYCAST|GAA_FLAG_SKIP_MULTICAST|GAA_FLAG_SKIP_DNS_SERVER,nullptr,reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()),&size);
         if(code!=ERROR_BUFFER_OVERFLOW)break;buffer.resize(size);
     }
-    if(code==NO_ERROR)for(auto* a=reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());a;a=a->Next)
-        if(a->OperStatus==IfOperStatusUp&&a->IfType!=IF_TYPE_SOFTWARE_LOOPBACK)
-            for(auto* u=a->FirstUnicastAddress;u;u=u->Next)add(u->Address.lpSockaddr);
+    if(code==NO_ERROR)for(auto* a=reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());a;a=a->Next){
+        if(a->OperStatus!=IfOperStatusUp||a->IfType==IF_TYPE_SOFTWARE_LOOPBACK)continue;
+        const auto route=defaults.find(a->IfIndex);
+        const bool gateway=route!=defaults.end();
+        const auto metric=uint64_t(a->Ipv4Metric)+(gateway?route->second:0);
+        const bool lan=a->IfType==IF_TYPE_ETHERNET_CSMACD || a->IfType==IF_TYPE_IEEE80211;
+        for(auto* u=a->FirstUnicastAddress;u;u=u->Next)
+            if(u->DadState==IpDadStatePreferred)
+                add(u->Address.lpSockaddr,utf8(a->FriendlyName),utf8(a->Description),lan,gateway,metric);
+    }
 #else
-    ifaddrs* interfaces=nullptr;
-    if(getifaddrs(&interfaces)==0){for(auto* a=interfaces;a;a=a->ifa_next)if(a->ifa_flags&IFF_UP)add(a->ifa_addr);freeifaddrs(interfaces);}
+    std::map<std::string,unsigned> defaults;
+#if defined(__linux__) && !defined(__ANDROID__)
+    // Optional on sandboxed Linux builds. Enumeration still works without it.
+    std::ifstream routes("/proc/net/route");
+    std::string line;
+    while(std::getline(routes,line)){
+        std::istringstream row(line);
+        std::string name,dest,gateway,mask;
+        unsigned flags,refs,use,metric;
+        if(row>>name>>dest>>gateway>>std::hex>>flags>>std::dec>>refs>>use>>metric>>mask &&
+           dest=="00000000" && mask=="00000000" && (flags&1)){
+            auto [it,inserted]=defaults.emplace(name,metric);
+            if(!inserted)it->second=std::min(it->second,metric);
+        }
+    }
 #endif
-    std::vector<std::string> list(result.begin(),result.end());list.push_back("127.0.0.1");return list;
+    ifaddrs* interfaces=nullptr;
+    if(getifaddrs(&interfaces)==0){
+        for(auto* a=interfaces;a;a=a->ifa_next){
+            if(!a->ifa_name || !(a->ifa_flags&IFF_UP) || (a->ifa_flags&IFF_LOOPBACK))continue;
+            auto route=defaults.find(a->ifa_name);
+            add(a->ifa_addr,a->ifa_name,"",false,route!=defaults.end(),route==defaults.end()?0:route->second);
+        }
+        freeifaddrs(interfaces);
+    }
+#endif
+    network::order(result);
+    return result;
 }
 void json(httplib::Response& response,int status,const std::string& text) {
     response.status=status;response.set_content(text,"application/json; charset=utf-8");
@@ -109,6 +166,16 @@ bool api_request(const httplib::Request& request,httplib::Response& response) {
 struct Server::Impl {
     mutable std::mutex mutex;
     std::mutex lifecycle;
+    struct Pending {MenuCommand action; uint64_t time; std::string control;};
+    std::deque<Pending> commands;
+    std::atomic<bool> pending{false};
+    const Player* first_online() const {
+        if(sessions)for(unsigned i=0;i<sessions->count;++i){
+            const auto& phone=sessions->players[i];
+            if(phone.online && !phone.control.empty())return &phone;
+        }
+        return nullptr;
+    }
     std::condition_variable listener_changed;
     bool listener_exited=true; // under mutex
     std::unique_ptr<httplib::Server> http;
@@ -117,7 +184,7 @@ struct Server::Impl {
     std::atomic<bool> stopping{true},running{false};
     unsigned port=0;
     std::string failure;
-    std::vector<std::string> ips;
+    std::vector<network::Address> ips;
     std::filesystem::path state_path;
     std::function<bool(unsigned,bool)> reserve;
     std::function<void(uint32_t)> publish;
@@ -148,6 +215,7 @@ struct Server::Impl {
         if(sweeper.joinable())sweeper.join();
         std::lock_guard lock(mutex);
         if(sessions)for(unsigned i=0;i<sessions->count;++i)sessions->kick(i);
+        commands.clear();pending=false;
         sessions.reset();http.reset();running=false;
         if(publish)publish(0);
     }
@@ -215,7 +283,8 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
         http.Post("/api/lobby",[&p](const auto& request,auto& r) {
             if(!api_request(request,r))return;
             std::lock_guard lock(p.mutex);const auto& s=*p.sessions;
-            std::string text="{\"locked\":"+std::string(s.locked?"true":"false")+",\"players\":[";
+            std::string text="{\"startup\":"+std::string(buzz_input::startup_card.visible?"true":"false")+
+                ",\"locked\":"+std::string(s.locked?"true":"false")+",\"players\":[";
             for(unsigned i=0;i<s.count;++i) {
                 if(i)text+=',';const auto& seat=s.players[i];
                 text+="{\"name\":"+quote(seat.name)+",\"reserved\":"+(seat.resume.empty()?"false":"true")+",\"online\":"+(seat.online?"true":"false")+'}';
@@ -243,9 +312,26 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
             if(!number(request.get_param_value("seq"),sequence)||!number(request.get_param_value("held"),held)||
                !number(request.get_param_value("pressed"),pressed)||held>31||pressed>31){error(r,400,"Invalid input");return;}
             std::lock_guard lock(p.mutex);
-            const auto result=p.sessions->update(request.get_param_value("control"),sequence,unsigned(held),unsigned(pressed),now_ms());
+            auto control=request.get_param_value("control");
+            auto menu=request.get_param_value("menu");
+            const auto* first=p.first_online();
+            const bool host=first && first->control==control && menu_available;
+            const bool fresh=host && !first->needs_neutral && sequence>first->sequence && !held && !pressed;
+            const auto now=now_ms();
+            const auto result=p.sessions->update(control,sequence,unsigned(held),unsigned(pressed),now);
             if(result!=200){error(r,result,"Session ended or superseded. Rejoin from this phone");return;}
-            json(r,200,"{\"ok\":true}");
+            if(fresh && !menu.empty() && p.commands.size()<8){
+                using C=MenuCommand;
+                const auto cmd=menu=="open"?C::open:menu=="resume"?C::resume:
+                    menu=="up"?C::up:menu=="down"?C::down:menu=="left"?C::left:
+                    menu=="right"?C::right:menu=="accept"?C::accept:menu=="back"?C::back:C::none;
+                if(cmd!=C::none && menu_open.load()!=(cmd==C::open)){
+                    p.commands.push_back({cmd,now,control});
+                    p.pending=true;
+                }
+            }
+            json(r,200,std::string("{\"ok\":true,\"host\":")+(host?"true":"false")+
+                 ",\"menu\":"+(menu_open?"true":"false")+"}");
         });
         http.Post("/api/leave",[&p](const auto& request,auto& r) {
             if(!api_request(request,r))return;
@@ -277,13 +363,34 @@ bool Server::start(unsigned port,unsigned players,Input input,std::string& messa
             if(p.listener_exited)throw std::runtime_error(p.failure);
         }
         p.sweeper=std::thread([&p] {
+            auto refresh=now_ms()+5000;
             while(!p.stopping) {
+                if(now_ms()>=refresh){
+                    auto current=addresses();
+                    std::lock_guard lock(p.mutex);
+                    p.ips=std::move(current);
+                    refresh=now_ms()+5000;
+                }
                 {std::lock_guard lock(p.mutex);if(p.sessions)p.sessions->expire(now_ms());}
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
         });
         message.clear();return true;
     }catch(const std::exception& e){p.stop();std::lock_guard lock(p.mutex);p.failure=e.what();message=p.failure;return false;}
+}
+MenuCommand Server::take_menu_command(){
+    auto& p=*impl_;
+    if(!p.pending)return MenuCommand::none;
+    std::lock_guard lock(p.mutex);
+    const auto* first=p.first_online();
+    while(!p.commands.empty()){
+        auto cmd=std::move(p.commands.front());
+        p.commands.pop_front();
+        p.pending=!p.commands.empty();
+        if(first && first->control==cmd.control && menu_available && now_ms()-cmd.time<1000 &&
+           menu_open.load()!=(cmd.action==MenuCommand::open))return cmd.action;
+    }
+    return MenuCommand::none;
 }
 void Server::stop(){std::lock_guard lifecycle(impl_->lifecycle);impl_->stop();std::lock_guard lock(impl_->mutex);impl_->failure.clear();}
 Status Server::status() const {
@@ -292,7 +399,10 @@ Status Server::status() const {
     if(p.sessions) {
         result.locked=p.sessions->locked;
         // Plain addresses: phones can bookmark them; no pairing key is needed.
-        for(const auto& ip:p.ips)result.urls.push_back("http://"+ip+":"+std::to_string(p.port)+"/");
+        for(const auto& address:p.ips){
+            result.urls.push_back("http://"+address.ip+":"+std::to_string(p.port)+"/");
+            result.interface_names.push_back(address.name);
+        }
         for(unsigned i=0;i<p.sessions->count;++i){const auto& s=p.sessions->players[i];result.seats[i]={s.name,!s.resume.empty(),s.online};}
     }
     return result;
