@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QSet>
 #include <QUrl>
+#include <QXmlStreamReader>
 #include <QUuid>
 #include <algorithm>
 #include <stdexcept>
@@ -1398,6 +1399,94 @@ LoadResult parseJson(const QByteArray &bytes, const QString &baseDir, const QStr
     }
     return out;
 }
+// A MyBuzz file contains text questions, not game resources. Route the
+// validated rows through the same language and project handling as JSON.
+static LoadResult importMyBuzz(QFile &file, const QString &language) {
+    LoadResult failure;
+    auto invalid = [&](int row) {
+        failure.error = QCoreApplication::translate("Document", "Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).")
+            .arg(QFileInfo(file).fileName()).arg(row);
+        return failure;
+    };
+    constexpr int limit = 8 * 1024 * 1024;
+    const auto data = file.read(limit + 1);
+    if (data.size() > limit || file.error() != QFileDevice::NoError)
+        return invalid(0);
+    QXmlStreamReader xml(data);
+    QJsonArray rows;
+    QString prompt, answer, mark;
+    QJsonArray answers;
+    int correct = -1;
+    QStringList stack;
+    while (!xml.atEnd()) {
+        const auto token = xml.readNext();
+        if (token == QXmlStreamReader::DTD || token == QXmlStreamReader::EntityReference)
+            return invalid(xml.lineNumber());
+        const auto name = xml.name().toString().toLower();
+        if (xml.isStartElement()) {
+            if (stack.size() >= 16) return invalid(xml.lineNumber());
+            const auto parent = stack.isEmpty() ? QString() : stack.last();
+            if (name == "round") {
+                const auto type = xml.attributes().value("type");
+                const auto version = xml.attributes().value("version");
+                if ((!type.isEmpty() && type != u"standard") || (!version.isEmpty() && version != u"1.0") ||
+                    stack.contains("question") || stack.contains("round"))
+                    return invalid(xml.lineNumber());
+            } else if (name == "question") {
+                if (parent != "round" || rows.size() >= 10000) return invalid(xml.lineNumber());
+                prompt.clear();
+                answers = {};
+                correct = -1;
+            } else if (name == "answerset") {
+                if (parent != "question" || !answers.isEmpty()) return invalid(xml.lineNumber());
+            } else if (name == "answer") {
+                if (parent != "answerset" || answers.size() >= 4) return invalid(xml.lineNumber());
+                answer.clear();
+                mark = xml.attributes().value("answercorrect").toString();
+            } else if (name == "questiontext" || name == "answertext" || name == "answercorrect") {
+                if (parent != (name == "questiontext" ? "question" : "answer"))
+                    return invalid(xml.lineNumber());
+                auto &field = name == "questiontext" ? prompt : name == "answertext" ? answer : mark;
+                if (!field.isEmpty()) return invalid(xml.lineNumber());
+                field = xml.readElementText().trimmed();
+                if (field.isEmpty()) return invalid(xml.lineNumber());
+                continue;
+            } else if (stack.contains("question")) {
+                return invalid(xml.lineNumber());
+            }
+            stack.append(name);
+        } else if (xml.isEndElement()) {
+            if (name == "answer") {
+                if (answer.isEmpty()) return invalid(xml.lineNumber());
+                const auto flag = mark.trimmed().toLower();
+                if (flag == "1" || flag == "true") {
+                    if (correct >= 0) return invalid(xml.lineNumber());
+                    correct = answers.size();
+                } else if (!flag.isEmpty() && flag != "0" && flag != "false")
+                    return invalid(xml.lineNumber());
+                answers.append(answer);
+            } else if (name == "question") {
+                if (prompt.isEmpty() || answers.size() != 4 || correct < 0)
+                    return invalid(xml.lineNumber());
+                rows.append(QJsonObject{{"source", "MyBuzz"}, {"question", prompt}, {"answers", answers}, {"correct_index", correct},
+                                        {"subject", firstCustomCategory + 1}, {"category", firstCustomCategory + 2}});
+            }
+            stack.removeLast();
+        }
+    }
+    if (xml.hasError() || rows.isEmpty()) return invalid(xml.lineNumber());
+    const auto code = language.isEmpty() ? QStringLiteral("en") : languageCode(language);
+    const auto title = QFileInfo(file).completeBaseName().trimmed();
+    const auto label = title.left(customCategoryNameLimit);
+    const QJsonArray categories{
+        QJsonObject{{"id", firstCustomCategory + 1}, {"names", QJsonObject{{code, "MyBuzz"}}}},
+        QJsonObject{{"id", firstCustomCategory + 2}, {"parent", firstCustomCategory + 1},
+                    {"names", QJsonObject{{code, label}}}}};
+    const QJsonObject pack{{"title", title}, {"language", code}, {"categories", categories}};
+    const QJsonObject root{{"pack", pack}, {"questions", rows}};
+    return parseJson(QJsonDocument(root).toJson(QJsonDocument::Compact), {}, language);
+}
+
 LoadResult loadDocument(const QString &path, const QString &language) {
     const auto gameImport = [](LoadResult result) {
         result.gameImport = true;
@@ -1419,6 +1508,8 @@ LoadResult loadDocument(const QString &path, const QString &language) {
         r.error = f.errorString();
         return r;
     }
+    if (path.endsWith(".xml", Qt::CaseInsensitive))
+        return importMyBuzz(f, language);
     if (f.size() > 128 * 1024 * 1024) {
         LoadResult r;
         r.error = QCoreApplication::translate("Document", "Plik JSON przekracza 128 MB.");
