@@ -1468,7 +1468,7 @@ void draw_menu() {
     if(menu.page()==buzz_pc::MenuPage::narrator_confirm)
         ImGui::TextWrapped("%s",t.voiceInfo);
     else if(menu.tab()==buzz_pc::MenuTab::general && narrator.phase==buzz_narrator::Control::error)
-        ImGui::TextWrapped("%s",narrator.detail.c_str());
+        ImGui::TextWrapped("%s",buzz_settings_ui::narratorError(t.code,narrator.detail));
     else if(!status.empty())ImGui::TextWrapped("%s",status.c_str());
     else if(menu.tab()==buzz_pc::MenuTab::graphics||menu.page()==buzz_pc::MenuPage::controllers)
         ImGui::TextDisabled("* %s",tr.restart);
