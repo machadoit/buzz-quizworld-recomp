@@ -1422,6 +1422,10 @@ static LoadResult importMyBuzz(QFile &file, const QString &language) {
         const auto token = xml.readNext();
         if (token == QXmlStreamReader::DTD || token == QXmlStreamReader::EntityReference)
             return invalid(xml.lineNumber());
+        // Field contents are consumed by readElementText below. Any remaining
+        // text inside a question would be silently dropped on import.
+        if (xml.isCharacters() && !xml.isWhitespace() && stack.contains("question"))
+            return invalid(xml.lineNumber());
         const auto name = xml.name().toString().toLower();
         if (xml.isStartElement()) {
             if (stack.size() >= 16) return invalid(xml.lineNumber());
@@ -1465,6 +1469,8 @@ static LoadResult importMyBuzz(QFile &file, const QString &language) {
                 } else if (!flag.isEmpty() && flag != "0" && flag != "false")
                     return invalid(xml.lineNumber());
                 answers.append(answer);
+            } else if (name == "answerset") {
+                if (answers.size() != 4) return invalid(xml.lineNumber());
             } else if (name == "question") {
                 if (prompt.isEmpty() || answers.size() != 4 || correct < 0)
                     return invalid(xml.lineNumber());

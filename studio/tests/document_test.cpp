@@ -57,6 +57,14 @@ class DocumentTest final : public QObject {
         QVERIFY(!load(QByteArray(quiz).replace(">0<", ">1<")).ok());
         QVERIFY(!load(QByteArray(quiz).replace(">1<", ">0<")).ok());
         QVERIFY(!load(QByteArray(quiz).replace("standard", "picture")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace("<answerset>", "<answerset/><answerset>")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace("</questiontext>", "</questiontext>more text")).ok());
+        QVERIFY(!load(QByteArray(quiz).replace("</answertext>", "</answertext>continued")).ok());
+        const auto pair = load(QByteArray(quiz).replace("</round>", "</round>" +
+            quiz.mid(quiz.indexOf("<round"), quiz.indexOf("</root>") - quiz.indexOf("<round"))));
+        QVERIFY2(pair.ok(), qPrintable(pair.error));
+        QCOMPARE(pair.document.questions.size(), 2);
+        QVERIFY(pair.document.questions.first().id != pair.document.questions.last().id);
         QVERIFY(!load(quiz.left(quiz.size() - 10)).ok());
         QVERIFY(!load("<!DOCTYPE root>" + quiz).ok());
         QVERIFY(!load(QByteArray(8 * 1024 * 1024, ' ') + quiz).ok());
