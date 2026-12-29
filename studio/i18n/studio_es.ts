@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>Archivo XML de MyBuzz %1 no válido o no compatible (línea %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>El formato buzzpack no admite varias respuestas correctas ni respuestas en imágenes. Crea un paquete .edat en Studio.</translation>
         </message>

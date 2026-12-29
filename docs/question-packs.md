@@ -123,8 +123,38 @@ POL pack 100 contents:
 2. **Lua**: `port/frontend_policy.cpp` already runs port-owned Lua in the
    title's VM after a named include. The same mechanism can call `AddPackInfo` and
    `IncludeScript` for packs that the native scan doesn't find.
-3. **UCQ / MyBuzz** user-created quiz XML (`LoadDownloadedQuizFileIntoGame`).
-   This is a text-only fallback that needs a local stand-in for the old service. Not planned.
+3. **UCQ / MyBuzz**. For local files see [MyBuzz XML](#mybuzz-xml).
+   Online quiz delivery still depends on the network service.
+
+## MyBuzz XML
+
+Choose Import in Question Studio, open a local XML file, and select the language
+of the questions. Review the answers and build a regular custom pack using
+your disc template. The importer creates a MyBuzz subject and a subcategory
+named after the file. The XML supplies text only. You can add media in Studio.
+
+This experimental reader follows the field names in Quiz World 1.02.
+It has been tested with synthetic files. A live Revival export is still needed
+to verify interoperability. Each standard question needs four answers and
+exactly one correct answer. The importer rejects DTDs, files over 8 MiB,
+unsupported round types and incomplete questions. It does not import server
+ratings, playlists or media.
+
+```xml
+<root>
+  <round version="1.0" type="standard">
+    <question>
+      <questiontext>What is 2 + 3?</questiontext>
+      <answerset>
+        <answer><answertext>4</answertext><answercorrect>0</answercorrect></answer>
+        <answer><answertext>5</answertext><answercorrect>1</answercorrect></answer>
+        <answer><answertext>6</answertext><answercorrect>0</answercorrect></answer>
+        <answer><answertext>7</answertext><answercorrect>0</answercorrect></answer>
+      </answerset>
+    </question>
+  </round>
+</root>
+```
 
 ## Importing other games
 

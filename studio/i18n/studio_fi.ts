@@ -212,6 +212,10 @@
     <context>
         <name>Document</name>
         <message>
+            <source>Nieprawidłowy lub nieobsługiwany plik MyBuzz XML %1 (wiersz %2).</source>
+            <translation>MyBuzz-XML-tiedosto %1 on virheellinen tai sitä ei tueta (rivi %2).</translation>
+        </message>
+        <message>
             <source>Eksport do buzzpack nie obsługuje kilku poprawnych odpowiedzi ani obrazków w odpowiedziach. Zbuduj paczkę .edat w Studiu.</source>
             <translation>buzzpack-muoto ei tue useita oikeita vastauksia eikä kuvavastauksia. Luo sen sijaan .edat-paketti Studiossa.</translation>
         </message>
