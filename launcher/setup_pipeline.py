@@ -617,6 +617,10 @@ def build_workspace(project, workspace, profile, jobs, log, cancel, stage, stand
         else:
             stage("build native game", lambda: ps("scripts/Build-Buzz.ps1", "-SkipGeneration", "-Jobs", str(jobs)))
             exe = workspace / "build-windows/BuzzQuizWorldRecomp.exe"
+    narrator = project / "native-tools" / ("BuzzNarrator" + exe.suffix)
+    if narrator.is_file():
+        reject_links_below(project, narrator)
+        shutil.copy2(narrator, exe.parent / narrator.name)
     return exe
 
 
@@ -675,6 +679,9 @@ def publish_distribution(project, workspace, paths, exe, log, cancel, source_rev
                 if source_release:
                     record["source_release"] = source_release
                 model.atomic_text(target, json.dumps(record))
+        narrator = exe.with_name("BuzzNarrator" + exe.suffix)
+        if narrator.is_file():
+            copy_file(narrator, staging / narrator.name)
         for dll in exe.parent.glob("*.dll"):
             copy_file(dll, staging / dll.name)
         copy_file(Path(paths["eboot_elf"]), runtime / "EBOOT.elf")

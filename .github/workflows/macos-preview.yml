@@ -49,6 +49,8 @@ jobs:
           staging="$RUNNER_TEMP/preview-sources"
           mkdir -p "$staging" "$resources"
           python tools/prepare_sources.py "$staging/build-files"
+          python -m pip install -r tools/requirements-piper.txt
+          python tools/build_piper.py "$staging/build-files/native-tools"
           tar -czf "$resources/build-files.tar.gz" -C "$staging" build-files
           cp "$staging/build-files/release-sources.json" "$resources/build-files-manifest.json"
           for app in BuzzSetup BuzzQuestionStudio; do
@@ -116,6 +118,7 @@ jobs:
           for formula in sdl2-compat glslang spirv-cross; do brew list --versions "$formula"; done
           grep -Fx '=== inspect ISO ===' "$log"
           grep -F 'Preparation stopped: Cannot read the disc filesystem:' "$log"
+          "$workspace/native-tools/BuzzNarrator" --self-test
           cmp "$workspace/release-sources.json" "$detached/BuzzSetup.app/Contents/Resources/build-files-manifest.json"
           codesign --verify --deep --strict "$detached/BuzzSetup.app"
           python - "$workspace" <<'PY'

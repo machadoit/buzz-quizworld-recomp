@@ -5,7 +5,7 @@
 #include "buzzer_input.h"
 namespace buzz_pc {
 enum class MenuAction {toggle,up,down,left,right,accept,back};
-enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats,mods,trophies};
+enum class MenuPage {settings,controllers,quit_confirm,phones,bindings,controller_options,phone_seats,mods,trophies,narrator_confirm};
 enum class MenuTab {general,display,graphics,controllers,phones,mods,trophies,count};
 inline constexpr const char* menu_tab_names[]={"General","Display","Graphics","Controls","Phones","Mods","Trophies"};
 // Same five colours for physical handsets and configured keyboard buzzers.
@@ -40,7 +40,7 @@ public:
 enum SettingsRow {row_volume,row_frame_lock,row_performance_overlay,row_display_mode,row_window_size,row_aspect_ratio,row_render_scale,row_upscaler,row_sharpness,row_texture_replace,row_texture_dump,row_texture_auto,row_studio_profile,row_studio_reflections,row_studio_bloom,row_studio_audience,row_offline,
     // Android only: the GPU driver belongs with the graphics settings.
     row_gpu_driver,row_gpu_install,row_gpu_remove,
-    row_save,row_return,row_quit,row_settings_count};
+    row_narrator,row_narrator_volume,row_save,row_return,row_quit,row_settings_count};
 // Cycle a window size through Default (0x0), the presets of the chosen aspect
 // ratio and, when the current size is none of those, that size kept in its
 // place (a custom size, or a preset of another shape).
@@ -62,6 +62,7 @@ inline unsigned next_render_scale(unsigned current,int direction){
 }
 class MenuModel {
     bool studio_controls_;
+    bool narrator_;
     int trophy_count_;
     bool mobile_; // Android: no window rows or texture folders; GPU driver rows
     bool opened_=false;
@@ -70,14 +71,14 @@ class MenuModel {
     int mod_rows_=1;
     int selection_=0;
     bool tabs_focused_=false;
-    inline static constexpr SettingsRow general_rows_[]={row_volume,row_frame_lock,row_performance_overlay,row_offline};
+    inline static constexpr SettingsRow general_rows_[]={row_volume,row_frame_lock,row_performance_overlay,row_offline,row_narrator,row_narrator_volume};
     inline static constexpr SettingsRow display_rows_[]={row_display_mode,row_window_size,row_aspect_ratio,row_render_scale,row_upscaler,row_sharpness};
     inline static constexpr SettingsRow graphics_rows_[]={row_texture_replace,row_texture_dump,row_texture_auto,row_studio_profile,row_studio_reflections,row_studio_bloom,row_studio_audience};
     inline static constexpr SettingsRow mobile_display_rows_[]={row_render_scale,row_upscaler,row_sharpness};
     inline static constexpr SettingsRow mobile_graphics_rows_[]={row_gpu_driver,row_gpu_install,row_gpu_remove,row_studio_reflections,row_studio_bloom,row_studio_audience};
 public:
-    explicit MenuModel(bool studio_controls,int trophy_count=0,bool mobile=false)
-        :studio_controls_(studio_controls),trophy_count_(trophy_count),mobile_(mobile) {}
+    explicit MenuModel(bool studio_controls,int trophy_count=0,bool mobile=false,bool narrator=false)
+        :studio_controls_(studio_controls),narrator_(narrator && !mobile),trophy_count_(trophy_count),mobile_(mobile) {}
     bool mobile()const{return mobile_;}
     bool open()const{return opened_;}
     MenuPage page()const{return page_;}
@@ -98,8 +99,9 @@ public:
     int selection()const{return selection_;}
     void set_mod_rows(int rows){mod_rows_=rows;}
     int option_rows()const{
+        if(page_==MenuPage::narrator_confirm)return 2;
         if(page_==MenuPage::mods)return mod_rows_;
-        if(page_==MenuPage::settings)return tab_==MenuTab::display?(mobile_?3:6):tab_==MenuTab::graphics?(studio_controls_?(mobile_?6:7):3):4;
+        if(page_==MenuPage::settings)return tab_==MenuTab::display?(mobile_?3:6):tab_==MenuTab::graphics?(studio_controls_?(mobile_?6:7):3):(narrator_?6:4);
         if(page_==MenuPage::trophies)return trophy_count_;
         // Mobile: Controls adds the on-screen buzzer row, Quit adds Restart.
         return page_==MenuPage::controllers?(mobile_?5:4):page_==MenuPage::phones?6:

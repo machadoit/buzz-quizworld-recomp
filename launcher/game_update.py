@@ -56,7 +56,7 @@ def recover_installation(dist):
     with tempfile.TemporaryDirectory(prefix=".restore-", dir=dist) as temp:
         work = Path(temp)
         for name in names:
-            if (Path(name).name != name or name not in ("BuzzQuizWorldRecomp", "BuzzQuizWorldRecomp.exe", "game-build.json")
+            if (Path(name).name != name or name not in ("BuzzQuizWorldRecomp", "BuzzQuizWorldRecomp.exe", "BuzzNarrator", "BuzzNarrator.exe", "game-build.json")
                     and not name.lower().endswith(".dll")):
                 raise ValueError("Invalid file in the interrupted game update.")
             target, saved = dist / name, previous / name
@@ -73,6 +73,10 @@ def recover_installation(dist):
 def install_build(dist, exe, elf_hash):
     manifest_for(exe, elf_hash)
     files = [*sorted(exe.parent.glob("*.dll")), exe, exe.parent / "game-build.json"]
+    narrator = exe.with_name("BuzzNarrator" + exe.suffix)
+    if narrator.is_file():
+        reject_links_below(exe.parent, narrator)
+        files.insert(0, narrator)
     with tempfile.TemporaryDirectory(prefix=".update-", dir=dist) as temp:
         stage = Path(temp)
         backup = stage / "previous"

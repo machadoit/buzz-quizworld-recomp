@@ -358,6 +358,8 @@ local function reset()
     bridge('@buzz/reset')
     M.lastId = nil
     M.lastIteration = nil
+    M.prompt = nil
+    M.spoken = nil
 end
 
 function M.install()
@@ -417,19 +419,80 @@ function M.install()
         M.lastRound = round
         return true
     end
+    local function narrate(ucq)
+        if bridge('@buzz/narrator') ~= 1 then M.spoken = nil; return end
+        local id = ucq and 'ucq' or tostring(speechId())
+        local text = ''
+        -- Studio packs 101..9999 share a silent track at offset zero.
+        local pack = tonumber(string.match(id, '^6(%d%d%d%d)%d%d%d%d%d$'))
+        if (ucq or (pack and pack >= 101 and
+            (string.sub(id,-5) == '00000' or bridge('@buzz/silent/'..id)==1)))
+           and Text and type(Text.DEBUGGetQuestionText) == 'function' then
+            local ok, value = pcall(Text.DEBUGGetQuestionText)
+            if ok and type(value) == 'string' then text = value end
+        end
+        local tab = QuestionTabSupport
+        -- Bet It reuses the question tab for the stake prompt. Closing that
+        -- prompt must not cancel the audio prepared for the actual question.
+        if tab and type(tab.PrepareQuestionTabWithNamedText) == 'function' and
+           tab.PrepareQuestionTabWithNamedText ~= M.named then
+            local named = tab.PrepareQuestionTabWithNamedText
+            M.named = function(key, ...)
+                M.prompt = key == 'BetItBettingPrompt'
+                return named(key, ...)
+            end
+            tab.PrepareQuestionTabWithNamedText = M.named
+        end
+        if tab and type(tab.PresentQuestion) == 'function' and tab.PresentQuestion ~= M.present then
+            local present = tab.PresentQuestion
+            M.present = function(...)
+                M.prompt = nil
+                bridge('@buzz/read')
+                return present(...)
+            end
+            tab.PresentQuestion = M.present
+        end
+        if tab and type(tab.WithdrawQuestion) == 'function' and tab.WithdrawQuestion ~= M.withdraw then
+            local withdraw = tab.WithdrawQuestion
+            M.withdraw = function(...)
+                if not M.prompt then
+                    bridge('@buzz/narrate', '')
+                    M.spoken = nil
+                end
+                M.prompt = nil
+                return withdraw(...)
+            end
+            tab.WithdrawQuestion = M.withdraw
+        end
+        local round = type(GetCurrentRoundInGame) == 'function' and GetCurrentRoundInGame()
+        local key = tostring(round) .. '/' .. tostring(iteration()) .. '/' .. id .. '/' .. text
+        if key ~= M.spoken then
+            M.prompt = nil
+            M.spoken = key
+            bridge('@buzz/narrate', text)
+        end
+    end
     M.wrapper = function(...)
+        -- Downloaded quizzes are ordered. Never draw a replacement locally
+        -- for a question chosen by the network host or the UCQ playlist.
+        local ucq = type(AmDoingAnyKindOfUCQGame) == 'function' and AmDoingAnyKindOfUCQGame()
+        if ucq or (type(AmDoingSofaVsSofaGame) == 'function' and AmDoingSofaVsSofaGame()) then
+            setCurrent(...)
+            return narrate(ucq)
+        end
         local kind = resourceType()
         if tracing then bridge('@buzz/log/resource/' .. tostring(kind)) end
         setCurrent(...)
-        if fresh() then return end
+        if fresh() then return narrate() end
         for attempt = 1, 12 do
             draw()
             if resourceType() == kind then
                 if type(SetupCachedQuestionAnswerOrder) == 'function' then SetupCachedQuestionAnswerOrder() end
                 setCurrent(...)
-                if fresh() then return end
+                if fresh() then return narrate() end
             end
         end
+        narrate()
     end
     SetQuestionForCurrentIteration = M.wrapper
 end
@@ -562,6 +625,34 @@ void result(uint32_t slot, float value) {
 BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t top) {
     using Target = BuzzFrontendInclude;
     std::lock_guard lock(plan_mutex);
+    if (msg == "narrator") {
+        result(base, buzz_narrator::enabled() ? 1 : 0);
+        return Target::one_result;
+    }
+    if (msg.compare(0,7,"silent/")==0) {
+        static const auto silent=[]{
+            std::set<std::string> ids;
+            if (buzz_narrator::enabled()) {
+                std::ifstream input(buzz_narrator::directory()/"silent.txt");
+                std::string id;
+                while (input >> id) ids.insert(id);
+            }
+            return ids;
+        }();
+        result(base, silent.count(msg.substr(7)) ? 1 : 0);
+        return Target::one_result;
+    }
+    if (msg == "read") {
+        buzz_narrator::present();
+        return Target::consumed;
+    }
+    if (msg == "narrate" && top == base+16 && vm_read32(base+12)==4) {
+        const auto ptr=vm_read32(base+8);
+        const auto size=ptr ? vm_read32(ptr+12) : 0;
+        buzz_narrator::submit(size && size<=2048 ?
+            std::string(reinterpret_cast<const char*>(vm_base+ptr+16),size) : std::string{});
+        return Target::consumed;
+    }
     if (msg == "trace") {
         result(base, trace_rounds ? 1 : 0);
         return Target::one_result;
@@ -580,6 +671,7 @@ BuzzFrontendInclude pack_message(const std::string& msg, uint32_t base, uint32_t
         const auto count = top == base+16 ? number(base+8) : 0;
         buzz::studio_players.store(count >= 1 && count <= 8 ? unsigned(count) : 0);
     } else if (msg == "reset") {
+        buzz_narrator::submit({});
         buzz::studio_players.store(0);
         asked.clear();
     } else if (msg.compare(0, 6, "round/") == 0 && top == base+16) {

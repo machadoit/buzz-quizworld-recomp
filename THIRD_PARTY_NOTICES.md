@@ -486,3 +486,11 @@ prospectively choose to deem waived or otherwise exclude such Section(s) of
 the License, but only in their entirety and only with respect to the Combined
 Software.
 ```
+
+## Desktop question narrator
+
+BuzzNarrator runs [Piper 1.9.2](https://github.com/OHF-Voice/piper1-gpl/tree/v1.9.2)
+(GPL-3.0-or-later) in a separate process. See native-tools/licenses/BuzzNarrator
+in the setup bundle for dependency notices. The build recipe and helper source
+are under tools/ in this release. Voice models are downloaded separately
+with consent. See [model sources](docs/dynamic-narrator.md#voice-selection).

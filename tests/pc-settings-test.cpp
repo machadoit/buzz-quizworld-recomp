@@ -23,6 +23,12 @@ int main() {
         const auto& menuText=buzz_settings_ui::get(entry.code);
         check(std::string_view(menuText.code)==entry.code);
         check(*menuText.dump && *menuText.startupQR && *menuText.phoneContinue && *menuText.volume);
+        check(*menuText.reader && *menuText.readerVolume && *menuText.voiceInfo && *menuText.download && *menuText.retry);
+        for(auto reason:{"language","download","session","engine"}){
+            const std::string_view msg=buzz_settings_ui::narratorError(entry.code,reason);
+            check(!msg.empty());
+            if(std::string_view(entry.code)!="en")check(msg!=buzz_settings_ui::narratorError("en",reason));
+        }
         for(auto label:entry.footer())check(label && *label);
         check(&strings(entry.code) == &entry);
         for (auto label : entry.tabs()) check(label && *label);
@@ -30,6 +36,7 @@ int main() {
         check(std::string_view(entry.confirm).find("%1") != std::string_view::npos);
     }
     check(std::string_view(buzz_settings_ui::get("pl").startupQR)=="Kod QR przy starcie");
+    check(std::string_view(buzz_settings_ui::get("pl").reader)=="Lektor pytań");
     check(std::string_view(buzz_settings_ui::get("ja").settings)=="設定");
     check(std::string_view(buzz_settings_ui::get("fi").restart)=="Tallenna ja käynnistä uudelleen");
     check(&strings("pt_BR.UTF-8") == &strings("pt-BR"));
@@ -63,7 +70,8 @@ int main() {
         check(pad.sample(0,565)==0);check(pad.sample(0x1000|0x2000,566)==(0x1000|0x2000));
         pad.reset();check(pad.sample(0x10,567)==0); // START is not an answer/select
         MenuModel plain(false);plain.set_tab(MenuTab::graphics);check(plain.option_rows()==3&&plain.setting_row(3)==row_save);
-        MenuModel menu(true);check(!menu.open());menu.navigate(MenuAction::toggle);check(menu.open());
+        MenuModel normal(true);check(normal.option_rows()==4 && normal.setting_row(4)==row_save);
+        MenuModel menu(true,0,false,true);check(menu.option_rows()==6 && menu.setting_row(4)==row_narrator && menu.setting_row(5)==row_narrator_volume);check(!menu.open());menu.navigate(MenuAction::toggle);check(menu.open());
         check(menu.tab()==MenuTab::general&&menu.tabs_focused());
         menu.navigate(buzzer_menu_action(2));check(menu.tab()==MenuTab::mods); // yellow wraps back
         menu.navigate(buzzer_menu_action(4));check(menu.tab()==MenuTab::general); // green wraps forward
@@ -90,11 +98,12 @@ int main() {
         {
             // Android: no window/texture-folder rows, GPU driver rows in Graphics,
             // the on-screen buzzer row in Controls and Restart in the quit page.
-            MenuModel mobile(true,0,true);std::array<bool,row_settings_count> seen{};
+            MenuModel mobile(true,0,true,true);std::array<bool,row_settings_count> seen{};
             for(int tab=0;tab<mobile.tab_count();++tab){
                 mobile.set_tab(MenuTab(tab));
                 for(int row=0;row<mobile.rows();++row){const int setting=mobile.setting_row(row);if(setting>=0)seen[size_t(setting)]=true;}
             }
+            check(!seen[row_narrator]&&!seen[row_narrator_volume]);
             check(seen[row_gpu_driver]&&seen[row_gpu_install]&&seen[row_gpu_remove]&&seen[row_render_scale]&&seen[row_studio_bloom]);
             check(!seen[row_display_mode]&&!seen[row_window_size]&&!seen[row_texture_replace]&&!seen[row_texture_dump]&&!seen[row_texture_auto]);
             mobile.set_tab(MenuTab::graphics);check(mobile.option_rows()==6&&mobile.setting_row(0)==row_gpu_driver);
