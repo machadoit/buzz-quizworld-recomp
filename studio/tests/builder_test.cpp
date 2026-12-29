@@ -929,6 +929,94 @@ class BuilderTest final : public QObject {
         build(2,"while true do end");
         QVERIFY_EXCEPTION_THROWN(studio::mods::tool(tmp.path(),"provider"),std::exception);
     }
+    void retargetResources() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir root(tmp.path());
+        QVERIFY(root.mkdir("dev_hdd0"));
+        const QString disc = "disc/PS3_GAME/USRDIR/GAME/";
+        QVERIFY(root.mkpath(disc + "BCUS98209"));
+        auto file = tmp.filePath("demo.buzzmod");
+        auto build = [&](bool convert, bool failConversion = false) {
+            ArchiveWriter zip(file);
+            zip.add("manifest.json", QByteArray(R"({"apiVersion":6,"id":"demo","version":"1.0.0","type":"assets",
+                "name":"Test","resources":{"id":"example","schema":1,"target":"quizworld","required":["GLOBAL.PAK"]},
+                "studio":{"entry":"studio/main.lua","retarget":)") + (convert ? "true}}" : "false}}"));
+            zip.add("studio/main.lua", failConversion ? R"(return {sources={},build=function() error("unsupported") end})" : R"(
+                return Studio.tools.register {
+                    sources={{id="label",kind="text",label="Name"}},
+                    build=function(f)
+                        local id=Studio.game.title
+                        if Studio.retarget then
+                            assert(Studio.hasPrevious)
+                            id=assert(Studio.read("previous","GLOBAL.PAK","region")).."/"..id
+                        end
+                        Studio.write("GLOBAL.PAK","region",id)
+                    end
+                })");
+            zip.commit();
+            studio::mods::install(tmp.path(),file);
+        };
+        build(false);
+        const auto pack = tmp.filePath("us.buzzresources");
+        studio::mods::tool(tmp.path(),"demo",{},pack);
+        QVERIFY(root.rename(disc + "BCUS98209", disc + "BCES00645"));
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(tmp.path(),pack), std::exception);
+        build(true);
+        studio::mods::install(tmp.path(),pack);
+        buzz_mods::ResourceSet set;
+        set.verify(QDir(tmp.filePath("mods/demo")).filesystemAbsolutePath(), "example 1 quizworld GLOBAL.PAK");
+        QVERIFY(set.issue.empty());
+        const auto generation = set.dir;
+        build(true, true);
+        QVERIFY_EXCEPTION_THROWN(studio::mods::install(tmp.path(),pack), std::exception);
+        set.verify(QDir(tmp.filePath("mods/demo")).filesystemAbsolutePath(), "example 1 quizworld GLOBAL.PAK");
+        QVERIFY(set.issue.empty() && set.dir == generation);
+        Archive archive(QString::fromStdU16String((set.dir / "GLOBAL.PAK").u16string()));
+        QCOMPARE(archive.read("region"), QByteArray("BCUS98209/BCES00645"));
+    }
+    void regionalResourceContracts() {
+        const std::string spec = "cast 1 quizworld GLOBAL.PAK GLOBALSCRIPTS.PAK";
+        QCOMPARE(std::size(buzz_mods::editions), size_t(6));
+        std::set<std::string> headers;
+        for (const auto &edition : buzz_mods::editions) {
+            const std::string title = edition.title;
+            QTemporaryDir tmp;
+            QVERIFY(tmp.isValid());
+            const auto root = QDir(tmp.path()).filesystemAbsolutePath();
+            QVERIFY(buzz_mods::resolveContract(root, spec).empty());
+            std::filesystem::create_directories(root / "disc/PS3_GAME/USRDIR/GAME" / title);
+            const auto disc = buzz_mods::resolveContract(root, spec);
+            QCOMPARE(disc, "cast 1 " + title + "-disc GLOBAL.PAK GLOBALSCRIPTS.PAK");
+            QVERIFY(headers.insert(disc).second);
+            const auto patch = root / buzz_mods::updatePath(title);
+            std::filesystem::create_directories(patch);
+            std::ofstream(patch / "GLOBALSCRIPTS.SDAT") << "pending";
+            QVERIFY(buzz_mods::resolveContract(root, spec).empty());
+            std::ofstream(patch / "GLOBALSCRIPTS.SDAT.dec") << "ready";
+            const auto updated = buzz_mods::resolveContract(root, spec);
+            QCOMPARE(updated, "cast 1 " + title + " GLOBAL.PAK GLOBALSCRIPTS.PAK " + title + "_GLOBALSCRIPTS.SDAT");
+            QVERIFY(headers.insert(updated).second);
+            QVERIFY(buzz_mods::compatibleSource(spec, updated));
+            QVERIFY(buzz_mods::compatibleSource(spec, disc));
+            QVERIFY(!buzz_mods::compatibleSource("cast 2 quizworld GLOBAL.PAK GLOBALSCRIPTS.PAK", updated));
+            for (const auto &lang : edition.languages) {
+                QVERIFY(buzz_mods::matchesTarget(spec, disc, lang + ".PAK"));
+                QVERIFY(!buzz_mods::matchesTarget(spec, updated, lang + ".PAK"));
+                QVERIFY(buzz_mods::matchesTarget(spec, updated, title + "_" + lang + ".EDAT"));
+                QVERIFY(!buzz_mods::matchesTarget(spec, disc, title + "_" + lang + ".EDAT"));
+                for (const auto &suffix : {".EDAT", "SCRIPTS.SDAT"})
+                    QCOMPARE(buzz_mods::archiveKey("/dev_hdd0/game/" + title + "/USRDIR/Patched/" + lang + suffix),
+                             title + "_" + lang + suffix);
+                for (const auto &suffix : {".PAK", "SCRIPTS.PAK"})
+                    QCOMPARE(buzz_mods::archiveKey("/GAME/" + lang + suffix), lang + suffix);
+            }
+            QVERIFY(!buzz_mods::updateArchive(title + "_XYZ.EDAT"));
+        }
+        QVERIFY(!buzz_mods::updateArchive("BCUS98209_POL.EDAT"));
+        QVERIFY(!buzz_mods::updateArchive("BCES00647_USA.EDAT"));
+        QVERIFY(!buzz_mods::archiveName("XYZ.PAK"));
+    }
     void assetPackage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
